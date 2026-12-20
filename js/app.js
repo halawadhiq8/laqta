@@ -4,19 +4,22 @@ import {LOOKS} from './looks.js';
 
 const G = window.MontajiGFX, $ = s => document.querySelector(s);
 window.__laqtaOK = true;
+// زر اللغة: الإنجليزي أساسي، والعربي اختياري (ينحفظ بالجهاز وتنعاد الصفحة)
+const lb = $('#lang'); lb.textContent = window.LQ_LANG === 'ar' ? 'EN' : 'عربي';
+lb.onclick = () => { localStorage.setItem('lq-lang', window.LQ_LANG === 'ar' ? 'en' : 'ar'); location.reload(); };
 document.querySelectorAll('[data-ic]').forEach(el => el.innerHTML = ic(el.dataset.ic));
 const N = {looks:Object.keys(LOOKS).length - 1, gfx:LIB.size, tr:10, sfx:SFX_COUNT, fx:10};
 document.querySelectorAll('[data-n]').forEach(el => el.textContent = N[el.dataset.n]);
 
 const home = $('#home'), edEl = $('#ed');
 const ed = createEditor(edEl, {onExit(){
-  if(ed.hasWork() && !confirm('تطلع من المشروع؟ التعديلات ما تنحفظ.')) return;
+  if(ed.hasWork() && !confirm(window.lqT('تطلع من المشروع؟ التعديلات ما تنحفظ.'))) return;
   ed.close(); home.hidden = false; history.replaceState(null, '', location.pathname); }});
 
 async function go(mode, files){ home.hidden = true; const ok = await ed.open(mode, files); if(!ok){ home.hidden = false; return; } history.pushState({ed:1}, '', '#edit'); }
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => $('#pickV').click());
 $('#pickV').onchange = e => { const f = e.target.files; if(f && f.length) go('video', [...f]); e.target.value = ''; };
-addEventListener('popstate', () => { if(!edEl.hidden){ if(ed.hasWork() && !confirm('تطلع من المشروع؟ التعديلات ما تنحفظ.')){ history.pushState({ed:1}, '', '#edit'); return; } ed.close(); home.hidden = false; } });
+addEventListener('popstate', () => { if(!edEl.hidden){ if(ed.hasWork() && !confirm(window.lqT('تطلع من المشروع؟ التعديلات ما تنحفظ.'))){ history.pushState({ed:1}, '', '#edit'); return; } ed.close(); home.hidden = false; } });
 addEventListener('beforeunload', e => { if(!edEl.hidden && ed.hasWork()){ e.preventDefault(); e.returnValue = ''; } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // للتجربة: ?test=video يفتح مقاطع التجربة مباشرة

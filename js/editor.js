@@ -259,8 +259,8 @@ export function createEditor(root, opts){
   const isVid = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
   function loadSrc(file){ return new Promise(res => { const id = 's' + (++sid), url = URL.createObjectURL(file);
     if(isImg(file)){ const im = new Image(); im.onload = () => { SRC[id] = {id, kind:'img', url, el:im, dur:30, w:im.naturalWidth, h:im.naturalHeight, th:[], name:file.name}; thumbImg(SRC[id]); res(SRC[id]); }; im.onerror = () => { URL.revokeObjectURL(url); res(null); }; im.src = url; return; }
-    const v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; if(!IOS) v.crossOrigin = 'anonymous'; v.src = url; v.className = 'ed-src'; under.append(v);
-    const done = ok => { if(!ok){ v.remove(); URL.revokeObjectURL(url); return res(null); } SRC[id] = {id, kind:'vid', url, el:v, dur:v.duration, w:v.videoWidth, h:v.videoHeight, th:[], name:file.name, nf:true}; const so = SRC[id]; v.addEventListener('seeked', () => { so.nf = true; dirtyF = true; }); v.addEventListener('loadeddata', () => { so.nf = true; dirtyF = true; }); hookAudio(SRC[id]); res(SRC[id]); };
+    const v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.muted = true; v.defaultMuted = true; if(!IOS) v.crossOrigin = 'anonymous'; v.src = url; v.className = 'ed-src'; under.append(v);
+    const done = ok => { if(!ok){ v.remove(); URL.revokeObjectURL(url); return res(null); } SRC[id] = {id, kind:'vid', url, el:v, dur:v.duration, w:v.videoWidth, h:v.videoHeight, th:[], name:file.name, nf:true}; const so = SRC[id]; v.addEventListener('seeked', () => { so.nf = true; dirtyF = true; }); v.addEventListener('loadeddata', () => { so.nf = true; dirtyF = true; }); vaDecode(so, file); res(SRC[id]); };
     v.onloadedmetadata = () => { if(!isFinite(v.duration) || !v.videoWidth) return done(false); done(true); }; v.onerror = () => done(false); setTimeout(() => !SRC[id] && done(false), 20000); }); }
   function thumbImg(s){ const h = 112, w = Math.round(h * clamp(s.w / s.h, .5, 2)), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(s.el, 0, 0, w, h); s.th = [{t:0, c}]; }
   // الصور المصغرة للتايملاين: تنسوى بالخلفية وحدة وحدة بعد ما يرتاح التطبيق، وتوقف وقت التشغيل والتصدير عشان ما يعلق
@@ -301,7 +301,13 @@ export function createEditor(root, opts){
   // بالآيفون: عنصر الفيديو اللي انربط بالـWebAudio (وقت التصدير) نبدله بعنصر جديد عشان المعاينة ترجع تشتغل
   function renewEl(s){ if(s.kind !== 'vid' || !s.node) return; const o = s.el, v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = s.url; v.className = o.className;
     v.addEventListener('seeked', () => { s.nf = true; dirtyF = true; }); v.addEventListener('loadeddata', () => { s.nf = true; dirtyF = true; }); o.replaceWith(v); if(shown === o) shown = v; if(texSrc === o) texSrc = null; s.el = v; s.node = null; s.ok = 0; try{ o.pause(); o.removeAttribute('src'); o.load(); }catch(e){} }
-  function hookAudio(s){ if(!actx || s.node || s.kind !== 'vid' || (IOS && !hookAll)) return; try{ s.node = actx.createGain(); actx.createMediaElementSource(s.el).connect(s.node); s.node.connect(master); }catch(e){} }
+  // صوت الفيديو: ننفكه مرة وحدة لـAudioBuffer ونشغله مع الصورة (العلو يشتغل والتصدير ياخذه)
+  async function vaDecode(so, file){ try{ audio(); const ab = await file.arrayBuffer(); so.buf = await new Promise((ok, no) => { const p = actx.decodeAudioData(ab, ok, no); if(p && p.catch) p.catch(no); }); }catch(e){ so.buf = null; } }
+  let va = null;
+  function vaStop(){ if(va){ try{ va.s.stop(); }catch(e){} va = null; } }
+  function vaStart(){ vaStop(); if(!playing || !actx || !P.clips.length) return; const c = P.clips[ci], so = SRC[c.s]; if(!so || !so.buf) return; const st = starts()[ci], off = c.in + Math.max(0, t - st) * c.sp; if(off >= Math.min(c.out, so.buf.duration)) return;
+    const src = actx.createBufferSource(), g = actx.createGain(); src.buffer = so.buf; src.playbackRate.value = c.sp; g.gain.value = c.vol; src.connect(g); g.connect(master); src.start(0, off, Math.max(.01, Math.min(c.out, so.buf.duration) - off)); va = {s:src, g, i:ci}; }
+  function hookAudio(s){ return; if(!actx || s.node || s.kind !== 'vid' || (IOS && !hookAll)) return; try{ s.node = actx.createGain(); actx.createMediaElementSource(s.el).connect(s.node); s.node.connect(master); }catch(e){} }
   async function sfxBuf(name){ if(SB[name]) return SB[name]; audio(); if(!actx) return null; SB[name] = fetch('sfx/' + name + '.m4a').then(r => r.arrayBuffer()).then(a => actx.decodeAudioData(a)).catch(() => null); return SB[name]; }
   async function blip(name, vol, when){ const b = await sfxBuf(name); if(!b || !actx) return; const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = b; g.gain.value = vol * (SG[name] || 1); s.connect(g); g.connect(master); s.start(when || 0); return s; }
   // معاينة صوت من المكتبة: ضغطة تشغّل، والضغطة الثانية توقفه على طول
@@ -322,15 +328,15 @@ export function createEditor(root, opts){
   // ---------- التشغيل ----------
   function seek(time){ t = clamp(time, 0, Math.max(0, total() - .001)); prevT = t; if(!P.clips.length) return; const [i, st] = at(t), c = P.clips[i], s = SRC[c.s]; ci = i;
     if(s.kind === 'vid'){ const lt = c.in + (t - st) * c.sp; if(Math.abs(s.el.currentTime - lt) > .03) s.el.currentTime = lt; }
-    dirtyF = true; if(playing) musicStart(); syncUI(); }
-  function startClip(i, lt){ const c = P.clips[i], s = SRC[c.s]; ci = i; Object.values(SRC).forEach(o => { if(o !== s && o.kind === 'vid' && !o.el.paused) o.el.pause(); });
-    if(s.kind !== 'vid') return; s.el.playbackRate = c.sp; if(s.node) s.node.gain.value = c.vol; else { s.el.volume = Math.min(1, c.vol); s.el.muted = c.vol === 0; } if(Math.abs(s.el.currentTime - lt) > .05) s.el.currentTime = lt; const p = s.el.play(); if(p) p.catch(() => {}); }
+    dirtyF = true; if(playing){ musicStart(); vaStart(); } syncUI(); }
+  function startClip(i, lt){ const c = P.clips[i], s = SRC[c.s]; ci = i; if(playing) setTimeout(vaStart, 0); Object.values(SRC).forEach(o => { if(o !== s && o.kind === 'vid' && !o.el.paused) o.el.pause(); });
+    if(s.kind !== 'vid') return; s.el.playbackRate = c.sp; s.el.muted = true; if(Math.abs(s.el.currentTime - lt) > .05) s.el.currentTime = lt; const p = s.el.play(); if(p) p.catch(() => {}); }
   function play(){ if(!P.clips.length || P.mode === 'photo') return; Object.values(SRC).forEach(o => { o.vt0 = -1; o.vtAt = performance.now(); }); audio(); Object.values(SRC).forEach(hookAudio); if(actx && actx.state === 'suspended') actx.resume();
     prime(); if(t >= total() - .05) t = 0; playing = true; lastNow = performance.now(); prevT = t - .12; /* الأصوات اللي تبدأ قبل اللحظة بشوي ما تفوت */ const [i, st] = at(t), c = P.clips[i]; startClip(i, c.in + (t - st) * c.sp); musicStart(); syncUI(); }
   // الآيفون ما يشغّل فيديو بصوت إلا من ضغطة: أول ضغطة تشغيل نفتح فيها كل المقاطع بصوت مكتوم وبعدين نوقفها
-  function prime(){ Object.values(SRC).forEach(s => { if(s.ok || s.kind !== 'vid') return; s.ok = 1; const g = s.node && s.node.gain.value; if(s.node) s.node.gain.value = 0; else s.el.muted = true;
-      const p = s.el.play(), back = () => { if(!(playing && P.clips[ci] && P.clips[ci].s === s.id)) s.el.pause(); if(s.node) s.node.gain.value = g; else s.el.muted = false; }; if(p) p.then(back, back); else back(); }); }
-  function pause(){ playing = false; Object.values(SRC).forEach(o => o.kind === 'vid' && o.el.pause()); musicStop(); syncUI(); }
+  function prime(){ Object.values(SRC).forEach(s => { if(s.ok || s.kind !== 'vid') return; s.ok = 1; s.el.muted = true;
+      const p = s.el.play(), back = () => { if(!(playing && P.clips[ci] && P.clips[ci].s === s.id)) s.el.pause(); }; if(p) p.then(back, back); else back(); }); }
+  function pause(){ playing = false; Object.values(SRC).forEach(o => o.kind === 'vid' && o.el.pause()); musicStop(); vaStop(); syncUI(); }
   let onEnd = null;
   function step(now){ const dt = Math.min(.1, (now - lastNow) / 1000); lastNow = now; if(!playing || !P.clips.length) return;
     const st = starts(), c = P.clips[ci], s = SRC[c.s], e0 = st[ci] + dur(c);
@@ -390,7 +396,7 @@ export function createEditor(root, opts){
   addEventListener('error', e => lqErr('js', e.error || e.message)); addEventListener('unhandledrejection', e => lqErr('promise', e.reason));
   function dbg(){ const el = root.querySelector('.ed-dbg'); if(!dbgOn){ if(el) el.hidden = true; return; } const n = performance.now(); if(n - dbgLast < 200) return; dbgLast = n;
     const c = P.clips[ci], s = c && SRC[c.s], v = s && s.kind === 'vid' ? s.el : null;
-    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v28${IOS ? ' ios' : ''}${s && s.node ? ' wa' : ''} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
+    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v29${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ''}${va ? ' on' : ''} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
   let raf = 0; function loop(now){ raf = requestAnimationFrame(loop); dbgFr++; if(root.hidden && !exporting) return; try{ step(now); }catch(e){ lqErr('step', e); } try{ if(playing || dirtyF || anim()){ dirtyF = false; render(); } }catch(e){ lqErr('render', e); } try{ if(playing) syncUI(); }catch(e){ lqErr('ui', e); } dbg(); }
   raf = requestAnimationFrame(loop);
 
@@ -678,7 +684,7 @@ export function createEditor(root, opts){
     else if(cur === 'adj'){ setVal(c => c.g[adjK] = v); o.textContent = v; panel.querySelector(`[data-adj="${adjK}"]`).classList.toggle('set', !!v); }
     else if(cur === 'fx'){ setVal(c => c.fx[fxK] = v); o.textContent = v; panel.querySelector(`[data-fx="${fxK}"]`).classList.toggle('set', !!v); }
     else if(cur === 'lut'){ setVal(c => c.lk = v / 100); o.textContent = v + '%'; }
-    else if(key === 'vol'){ setVal(c => c.vol = v / 100); o.textContent = v + '%'; const c = P.clips[ci], s = SRC[c.s]; if(s.node) s.node.gain.value = c.vol; renderTL(); } });
+    else if(key === 'vol'){ setVal(c => c.vol = v / 100); o.textContent = v + '%'; if(va) va.g.gain.value = P.clips[ci].vol; renderTL(); } });
   panel.addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; const d = b.dataset, c = target();
     if(d.bg) return pickBg(d.bg);
     if(d.xf){ xfK = d.xf; return view('crop'); } if(d.adj){ adjK = d.adj; return view('adj'); } if(d.fx){ fxK = d.fx; const on = !!c.fx[fxK], def = FX.find(f => f[0] === fxK)[2]; setVal(x => x.fx[fxK] = on ? 0 : def); return view('fx'); } // ضغطة تختار، وضغطة ثانية تلغي

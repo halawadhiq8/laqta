@@ -347,3 +347,7 @@ input[type=range]::-moz-range-track{height:4px;background:var(--c3)}
 
 /* الحلقات الملونة رجعت: كل أداة بلونها، والمختارة حلقتها كاملة واسمها برتقالي */
 .ed-tools button.on .rg{--p:1}
+
+/* الحلقة كاملة بلونها (مو قوس) — المختارة اسمها برتقالي وداخلها يلمع شوي */
+.ring,.ed-tools .rg{--p:1!important}
+.ed-tools button.on .rg::before{background:radial-gradient(circle,rgba(255,255,255,.14),#000 75%)}

@@ -79,6 +79,11 @@ const RATIOS = [['orig', 'الأصل', 0], ['9:16', '9:16 ريلز', 9 / 16], ['
 const SPEEDS = [.25, .5, .75, 1, 1.5, 2, 3, 4];
 const MOVES = [['none', 'ثابت'], ['in', 'زوم للداخل'], ['out', 'زوم للخارج'], ['left', 'يمشي يسار'], ['right', 'يمشي يمين'], ['up', 'يطلع فوق'], ['down', 'ينزل تحت']];
 const SFXN = Object.fromEntries(Object.entries(G.SFX).filter(([k]) => k !== 'auto' && k !== 'none'));
+// مكتبة المؤثرات الصوتية (١٠ أقسام) من sfx/lib.json
+const SLIB = await fetch('sfx/lib.json').then(r => r.json()).catch(() => ({cats:[], items:[]}));
+SLIB.items.forEach(x => { SFXN[x.k] = x.n; });
+export const SFX_COUNT = SLIB.items.length;
+const sfxOpts = cur => `<option value="none" ${cur === 'none' ? 'selected' : ''}>بدون</option><option value="auto" ${cur === 'auto' ? 'selected' : ''}>تلقائي</option>` + SLIB.cats.map(([c, n]) => `<optgroup label="${n}">${SLIB.items.filter(x => x.c === c).map(x => `<option value="${x.k}" ${x.k === cur ? 'selected' : ''}>${x.n}</option>`).join('')}</optgroup>`).join('');
 const SKIP_CATS = new Set(['شعاري وصوري']);
 const FONTS = Object.keys(G.H.WEIGHTS).filter(f => !/Nastaliq/.test(f));
 // ستايلات الكابشن
@@ -425,7 +430,7 @@ export function createEditor(root, opts){
   let cur = '';
   function toolList(){ if(!sel) return P.mode === 'photo' ? MAIN_P : MAIN_V; if(sel.k === 'clip') return P.mode === 'photo' ? MAIN_P : CLIP; if(sel.k === 'item'){ const g = selItem(); return g && g.kind === 'cap' ? CAPI : (P.mode === 'photo' ? ITEM.filter(x => x[0] !== 'time') : ITEM); } if(sel.k === 'sfx') return SFXI; return MUSI; }
   function tool(){ const L = toolList(); tools.innerHTML = L.map(([k, i, n]) => `<button data-t="${k}" class="${k === cur ? 'on' : ''}">${ic(i)}<span>${n}</span></button>`).join('');
-    if(cur && !L.some(x => x[0] === cur) && !['addm', 'mvol', 'sfxpick'].includes(cur)) view(''); else if(cur) view(cur); }
+    if(cur && !L.some(x => x[0] === cur) && !['addm', 'mvol', 'sfxpick', 'motion'].includes(cur)) view(''); else if(cur) view(cur); }
   tools.onclick = e => { const b = e.target.closest('[data-t]'); if(!b) return; const k = b.dataset.t, c = selClip();
     if(k === 'add' || k === 'swap') return $('#fMedia').click();
     if(k === 'music') return $('#fMusic').click();
@@ -444,7 +449,7 @@ export function createEditor(root, opts){
   // اللوحات: التعديل يروح للمقطع المختار، أو لكل المقاطع إذا ما فيه اختيار
   const target = () => selClip() || P.clips[ci];
   function setVal(fn){ const c = selClip(); (c ? [c] : P.clips).forEach(fn); dirtyF = true; cTm(); }
-  let capDraft = '', adjK = 'exp', fxK = 'grain', lutG = 'all', lutCat = 'iphone', lutBase = {}, convCo = '', gCat = '', sfxPick = 't_whoosh_soft';
+  let capDraft = '', adjK = 'exp', fxK = 'grain', lutG = 'cin', lutCat = 'iphone', lutBase = {}, convCo = '', gCat = '', sfxPick = 'wh_soft', sfxCat = 'whoosh';
   const scope = () => P.mode === 'photo' ? '' : `<div class="ed-scope">${selClip() ? 'على هالمقطع بس' : P.clips.length > 1 ? 'على كل المقاطع · اختار مقطع من تحت عشان تعدله بروحه' : ''}</div>`;
   const slider = (v, a, b, lab, key = '') => `<div class="ed-sl"><input type="range" min="${a}" max="${b}" value="${v}" ${key ? `data-k="${key}"` : ''}><output>${lab}</output></div>`;
   const cats = () => { const s = new Map([['سيارتي', []]]); Object.entries(G.TYPES).forEach(([k, d]) => { if(!LIB.has(k) || HIDE_T.has(k)) return; if(P.mode === 'photo' && (d.full || d.cat === 'انتقالات')) return; if(!s.has(d.cat)) s.set(d.cat, []); s.get(d.cat).push(k); }); if(!s.get('سيارتي').length) s.delete('سيارتي'); return s; };
@@ -460,7 +465,7 @@ export function createEditor(root, opts){
     else if(k === 'mv') h = `<div class="ed-scope">حركة الكاميرا على المقطع (أحلى شي على الصور)</div><div class="ed-chips">${MOVES.map(([n, l]) => `<button data-mv="${n}" class="${c.mv === n ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     else if(k === 'ratio') h = `<div class="ed-chips">${RATIOS.map(([n, l]) => `<button data-rt="${n}" class="${P.ratio === n ? 'on' : ''}">${l}</button>`).join('')}</div><div class="ed-chips"><button data-fit="cover" class="${P.fit === 'cover' ? 'on' : ''}">ملء الإطار</button><button data-fit="contain" class="${P.fit === 'contain' ? 'on' : ''}">كامل بدون قص</button></div>`;
     else if(k === 'motion'){ const cs = cats(); if(!gCat || !cs.has(gCat)) gCat = [...cs.keys()][0];
-      h = `<div class="ed-chips sm">${[...cs.keys()].map(n => `<button data-gc="${esc(n)}" class="${n === gCat ? 'on' : ''}">${esc(n)}</button>`).join('')}</div><div class="ed-grid">${cs.get(gCat).map(tk => { const d = G.TYPES[tk]; return `<button data-gt="${tk}"><canvas data-gth="${tk}" width="200" height="200"></canvas><span>${esc(d.name)}</span></button>`; }).join('')}</div>`; }
+      h = `<div class="ed-chips sm">${[...cs.keys()].map(n => `<button data-gc="${esc(n)}" class="${n === gCat ? 'on' : ''}">${esc(n)}</button>`).join('')}</div><div class="ed-grid">${cs.get(gCat).map(tk => { const d = G.TYPES[tk]; return `<button data-gt="${tk}" class="${tk === lastGt ? 'on' : ''}"><canvas data-gth="${tk}" width="200" height="200"></canvas><span>${esc(d.name)}</span></button>`; }).join('')}</div>`; }
     else if(k === 'edit'){ const g = selItem(); if(!g) return view(''); h = itemForm(g); }
     else if(k === 'time'){ const g = selItem(); if(!g) return view(''); h = `<div class="ed-row"><label>يبدأ</label>${slider(Math.round(g.at * 10), 0, Math.round(total() * 10), fmt(g.at), 'at')}</div><div class="ed-row"><label>المدة</label>${slider(Math.round(g.dur * 10), 3, Math.max(30, Math.round(total() * 10)), g.dur.toFixed(1) + ' ث', 'dur')}</div><div class="ed-chips"><button data-here>يبدأ عند الخط الأبيض</button></div>`; }
     else if(k === 'caps') h = `<div class="ed-scope">اكتب الكلام اللي ينقال بالفيديو، وأنا أقسمه وأوزعه على الوقت. بعدها تقدر تعدل كل جملة ووقتها من الشريط.</div><textarea class="ed-ta" id="capTxt" rows="4" placeholder="مثال: هلا والله، اليوم بوريكم أحلى مكان كشتة…">${esc(capDraft)}</textarea>
@@ -469,13 +474,17 @@ export function createEditor(root, opts){
     else if(k === 'capst') h = capStyleForm();
     else if(k === 'capedit'){ const g = selItem(); h = `<textarea class="ed-ta" data-capt rows="2">${esc(g.text)}</textarea>`; }
     else if(k === 'sfx' || k === 'sfxpick'){ const s = sel && sel.k === 'sfx' ? sfxOf(sel.id) : null;
-      h = `<div class="ed-scope">${s ? 'اضغط على صوت عشان تبدله' : 'اضغط على صوت تسمعه، وبعدها «حطه هني» يحطه عند الخط الأبيض'}</div><div class="ed-chips">${Object.entries(SFXN).map(([n, l]) => `<button data-sf="${n}" class="${(s ? s.name : sfxPick) === n ? 'on' : ''}">${l}</button>`).join('')}</div>${s ? '' : '<div class="ed-chips"><button data-sfadd class="pri">حطه هني</button></div>'}`; }
+      h = `<div class="ed-scope">${s ? 'اضغط على صوت عشان تبدله' : 'اضغط على صوت تسمعه، وبعدها «حطه هني» يحطه عند الخط الأبيض'}</div><div class="ed-chips">${SLIB.cats.map(([c, n]) => `<button data-sfc="${c}" class="${c === sfxCat ? 'on' : ''}">${n}</button>`).join('')}</div><div class="ed-sfl">${SLIB.items.filter(x => x.c === sfxCat).map(x => `<button data-sf="${x.k}" class="${(s ? s.name : sfxPick) === x.k ? 'on' : ''}">${ic('vol')}<span>${esc(x.n)}</span></button>`).join('')}</div>${s ? '' : '<div class="ed-chips"><button data-sfadd class="pri">حطه هني</button></div>'}`; }
     else if(k === 'svol'){ const s = sfxOf(sel.id); h = slider(Math.round(s.vol * 100), 0, 150, Math.round(s.vol * 100) + '%', 'svol'); }
     else if(k === 'mvol'){ if(!P.music) return view(''); h = `<div class="ed-scope">${esc(P.music.name)} · تختفي تدريجياً آخر ثانية ونص</div>` + slider(Math.round(P.music.vol * 100), 0, 150, Math.round(P.music.vol * 100) + '%', 'mvol'); }
-    panel.innerHTML = h; panel.dataset.v = k; panel.hidden = false; layout(); if(k === 'lut') lutThumbs(); if(k === 'motion') gfxThumbs(); }
+    // نفس اللوحة ترجع ترسم: نحفظ مكان كل قائمة (فوق/تحت ويمين/يسار) عشان ما ترجع لأولها
+    const same = panel.dataset.v === k && !panel.hidden, sc = [];
+    if(same){ sc.push(['', panel.scrollTop, 0, 0]); panel.querySelectorAll('*').forEach((el, i) => { if(el.scrollLeft || el.scrollTop) sc.push([el.className + '|' + i + '|' + el.childElementCount, el.scrollTop, el.scrollLeft]); }); }
+    panel.innerHTML = h; panel.dataset.v = k; panel.hidden = false; layout();
+    if(same){ panel.scrollTop = sc[0][1]; const all = panel.querySelectorAll('*'); sc.slice(1).forEach(([key, t, l]) => { const i = +key.split('|')[1], el = all[i]; if(el && el.className + '|' + i + '|' + el.childElementCount === key){ el.scrollTop = t; el.scrollLeft = l; } }); } if(k === 'lut') lutThumbs(); if(k === 'motion') gfxThumbs(); }
 
   // معاينة كل قالب موشن: يترسم فوق اللقطة الحالية بنص مدته، عشان تشوفه قبل لا تختاره
-  let gJob = 0; const HIDE_T = new Set(HIDE_TYPES);
+  let gJob = 0, lastGt = ''; const gCache = new Map(); const HIDE_T = new Set(HIDE_TYPES);
   async function gfxThumbs(){ const job = ++gJob, W = 360, H = 640, T = 200;
     if(P.clips.length) render(); // الكانفس ممكن انمسح لما تغيّر حجمه
     const bg = document.createElement('canvas'); bg.width = W; bg.height = H; const b = bg.getContext('2d'); b.fillStyle = '#132B35'; b.fillRect(0, 0, W, H);
@@ -484,7 +493,8 @@ export function createEditor(root, opts){
     const els = [...panel.querySelectorAll('canvas[data-gth]')], fonts = new Set(['Tajawal']);
     els.forEach(el => Object.entries(G.TYPES[el.dataset.gth].def || {}).forEach(([k, v]) => { if(/font/i.test(k) && typeof v === 'string' && G.H.WEIGHTS[v]) fonts.add(v); }));
     await Promise.all([...fonts].map(loadFont)); await imgReady;
-    for(let i = 0; i < els.length; i++){ if(job !== gJob) return; const el = els[i], g = G.make(el.dataset.gth, 0);
+    els.forEach(el => { const cc = gCache.get(el.dataset.gth); if(cc) el.getContext('2d').drawImage(cc, 0, 0); });
+    for(let i = 0; i < els.length; i++){ if(job !== gJob) return; const el = els[i]; if(gCache.has(el.dataset.gth)) continue; const g = G.make(el.dataset.gth, 0);
       o.clearRect(0, 0, W, H); drawG(o, g, W, H, Math.min(g.dur * .55, 1.5), unit(W, H));
       // نلقى حدود العنصر ونقرّب عليه، عشان يبان واضح بالمعاينة
       const a = o.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1;
@@ -494,6 +504,7 @@ export function createEditor(root, opts){
         rx = clamp((x0 + x1) / 2 - rw / 2, 0, W - rw); ry = clamp((y0 + y1) / 2 - rh / 2, 0, H - rh); }
       const k = Math.min(T / rw, T / rh), dw = rw * k, dh = rh * k, dx = (T - dw) / 2, dy = (T - dh) / 2, x = el.getContext('2d');
       x.fillStyle = '#0b1a20'; x.fillRect(0, 0, T, T); x.drawImage(bg, rx, ry, rw, rh, dx, dy, dw, dh); x.drawImage(off, rx, ry, rw, rh, dx, dy, dw, dh);
+      const cp = document.createElement('canvas'); cp.width = T; cp.height = T; cp.getContext('2d').drawImage(el, 0, 0); gCache.set(el.dataset.gth, cp);
       if(i % 5 === 4) await new Promise(r => setTimeout(r, 0)); } }
 
   // أقسام الـ LUTs: درون، سوني S-Log3، آيفون Log، آيفون عادي، والتحويل الأساسي لكل شركة
@@ -536,7 +547,7 @@ export function createEditor(root, opts){
       ${d.full ? '' : `<div class="ed-row"><label>الحجم</label><input type="range" data-c="scale" min="0.3" max="2.5" step="0.05" value="${g.scale || 1}"><output>${(g.scale || 1).toFixed(2)}</output></div><div class="ed-row"><label>الميلان</label><input type="range" data-c="rot" min="-45" max="45" step="1" value="${g.rot || 0}"><output>${g.rot || 0}°</output></div>`}
       ${P.mode === 'photo' ? '' : `<div class="ed-row"><label>دخول</label><select data-c="animIn">${Object.entries(G.ANIM).map(([v, l]) => `<option value="${v}" ${v === g.animIn ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="ed-row"><label>خروج</label><select data-c="animOut">${Object.entries(G.ANIM).map(([v, l]) => `<option value="${v}" ${v === g.animOut ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-      <div class="ed-row"><label>الصوت</label><select data-c="sfx">${Object.entries(G.SFX).map(([v, l]) => `<option value="${v}" ${v === g.sfx ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`}
+      <div class="ed-row"><label>الصوت</label><select data-c="sfx">${sfxOpts(g.sfx || 'auto')}</select></div>`}
       <p class="ed-note">اسحب العنصر على الصورة عشان تغيّر مكانه.</p></div>`; }
   function capStyleForm(){ const S = P.cap; return `<div class="ed-sub">ستايل الكابشن</div><div class="ed-chips">${CAPS.map(([n, l]) => `<button data-cs="${n}" class="${S.style === n ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="ed-row"><label>الخط</label><select data-cf="font">${FONTS.map(f => `<option ${f === S.font ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
@@ -576,10 +587,11 @@ export function createEditor(root, opts){
     if(d.gc){ gCat = d.gc; return view('motion'); }
     if(d.gt){ const g = G.make(d.gt, P.mode === 'photo' ? 0 : t); if(P.mode === 'photo'){ g.at = 0; g.dur = 10; } else g.at = Math.min(t, Math.max(0, total() - g.dur));
       P.items.push(g); sel = {k:'item', id:g.id}; const pf = (G.TYPES[d.gt].fields || []).find(f => f[2] === 'FONT'); loadFont(g.p.font || (pf && g.p[pf[0]]) || 'Tajawal'); loadFont('Tajawal');
-      commit(); renderTL(); tool(); if(P.mode === 'video'){ seek(g.at); play(); setTimeout(() => playing && t > g.at + Math.min(g.dur, 2.2) && pause(), 2300); } return view('edit'); }
+      commit(); renderTL(); tool(); if(P.mode === 'video'){ seek(g.at); play(); setTimeout(() => playing && t > g.at + Math.min(g.dur, 2.2) && pause(), 2300); } lastGt = d.gt; return view('motion'); }
     if('here' in d){ const g = selItem(); g.at = Math.min(t, Math.max(0, total() - .1)); commit(); renderTL(); return view('time'); }
     if(d.capgo){ const txt = $('#capTxt').value.trim(); if(!txt){ say('اكتب الكلام أول'); return; } const n = makeCaps(txt, +$('#capPer').value, d.capgo === 'here' ? t : 0, total()); loadFont(P.cap.font); commit(); renderTL(); say(`سويت ${n} كابشن`); seek(d.capgo === 'here' ? t : 0); dirtyF = true; return; }
     if(d.cs){ P.cap.style = d.cs; commit(); dirtyF = true; return view(cur); }
+    if(d.sfc){ sfxCat = d.sfc; return view(cur); }
     if(d.sf){ const s = sel && sel.k === 'sfx' ? sfxOf(sel.id) : null; if(s){ s.name = d.sf; commit(); renderTL(); } else sfxPick = d.sf; blip(d.sf, .8); return view(cur); }
     if('sfadd' in d){ const s = {id:uid(), name:sfxPick, at:t, vol:.8}; P.sfx.push(s); commit(); renderTL(); say('انضاف ' + SFXN[sfxPick]); return; } });
 

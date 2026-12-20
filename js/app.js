@@ -1,10 +1,10 @@
 /* لقطة — الصفحة الرئيسية: تختار فيديو أو صورة وتفتح المحرر */
-import {createEditor, ic, LIB} from './editor.js';
+import {createEditor, ic, LIB, SFX_COUNT} from './editor.js';
 import {LOOKS} from './looks.js';
 
 const G = window.MontajiGFX, $ = s => document.querySelector(s);
 document.querySelectorAll('[data-ic]').forEach(el => el.innerHTML = ic(el.dataset.ic));
-const N = {looks:Object.keys(LOOKS).length - 1, gfx:LIB.size, tr:10, sfx:Object.keys(G.SFX).length - 2, fx:10};
+const N = {looks:Object.keys(LOOKS).length - 1, gfx:LIB.size, tr:10, sfx:SFX_COUNT, fx:10};
 document.querySelectorAll('[data-n]').forEach(el => el.textContent = N[el.dataset.n]);
 
 const home = $('#home'), edEl = $('#ed');

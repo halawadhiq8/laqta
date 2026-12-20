@@ -72,5 +72,7 @@
 
 <script src="js/gfx.js"></script><script src="js/gfx2.js"></script><script src="js/gfx3.js"></script><script src="js/gfx4.js"></script>
 <script type="module" src="js/app.js"></script>
+<script>/* إذا ما اشتغل التطبيق (مثلاً نزل نص تحديث)، نعيد التحميل مرة وحدة */
+setTimeout(function(){ if(window.__laqtaOK) return sessionStorage.removeItem('lq_rl'); if(!sessionStorage.getItem('lq_rl')){ sessionStorage.setItem('lq_rl', '1'); location.reload(); } }, 6000);</script>
 </body>
 </html>

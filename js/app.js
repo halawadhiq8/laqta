@@ -3,6 +3,7 @@ import {createEditor, ic, LIB, SFX_COUNT} from './editor.js';
 import {LOOKS} from './looks.js';
 
 const G = window.MontajiGFX, $ = s => document.querySelector(s);
+window.__laqtaOK = true;
 document.querySelectorAll('[data-ic]').forEach(el => el.innerHTML = ic(el.dataset.ic));
 const N = {looks:Object.keys(LOOKS).length - 1, gfx:LIB.size, tr:10, sfx:SFX_COUNT, fx:10};
 document.querySelectorAll('[data-n]').forEach(el => el.textContent = N[el.dataset.n]);

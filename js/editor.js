@@ -399,7 +399,7 @@ export function createEditor(root, opts){
   addEventListener('error', e => lqErr('js', e.error || e.message)); addEventListener('unhandledrejection', e => lqErr('promise', e.reason));
   function dbg(){ const el = root.querySelector('.ed-dbg'); if(!dbgOn){ if(el) el.hidden = true; return; } const n = performance.now(); if(n - dbgLast < 200) return; dbgLast = n;
     const c = P.clips[ci], s = c && SRC[c.s], v = s && s.kind === 'vid' ? s.el : null;
-    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v30${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ''}${va ? ' on' : ''} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
+    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v31${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ''}${va ? ' on' : ''} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
   let raf = 0; function loop(now){ raf = requestAnimationFrame(loop); dbgFr++; if(root.hidden && !exporting) return; try{ step(now); }catch(e){ lqErr('step', e); } try{ if(playing || dirtyF || anim()){ dirtyF = false; render(); } }catch(e){ lqErr('render', e); } try{ if(playing) syncUI(); }catch(e){ lqErr('ui', e); } dbg(); }
   raf = requestAnimationFrame(loop);
 
@@ -436,7 +436,7 @@ export function createEditor(root, opts){
 
   // ---------- التايملاين ----------
   let tlSet = -1, tlUser = false, tlUT = 0;
-  function renderTL(){ if(P.mode === 'photo') return; const st = starts(), half = tl.clientWidth / 2, T0 = total(); [track, laneV, laneA].forEach(e => e.style.padding = `0 ${half}px`); laneV.style.width = laneA.style.width = (T0 * pps + half * 2) + 'px';
+  function renderTL(){ if(P.mode === 'photo') return; const st = starts(), half = tl.clientWidth / 2, T0 = total(); track.style.padding = `0 ${half}px`; laneV.style.padding = laneA.style.padding = '0'; track.style.paddingRight = Math.max(0, half - 72) + 'px'; laneV.style.width = laneA.style.width = (T0 * pps + half * 2) + 'px';
     const sc = selClip();
     track.innerHTML = P.clips.map((c, i) => `<div class="ed-clip${c === sc ? ' on' : ''}${SRC[c.s].kind === 'img' ? ' im' : ''}" data-i="${i}" style="width:${Math.max(8, dur(c) * pps)}px">${c.tr !== 'none' && i ? `<em class="trm">${ic('tr')}</em>` : ''}<canvas></canvas><span>${c.sp !== 1 ? c.sp + 'x · ' : ''}${fmt(dur(c)).replace(/^00:/, '')}${c.vol === 0 ? ' · صامت' : ''}</span>${c === sc ? '<b class="hl"></b><b class="hr"></b>' : ''}</div>`).join('') + `<button class="ed-plus" data-plus aria-label="إضافة">${ic('plus')}</button>`;
     root.classList.toggle('empty', !P.clips.length);
@@ -459,7 +459,7 @@ export function createEditor(root, opts){
     $('.du').textContent = fmt(T0); syncUI(); }
   tl.addEventListener('click', e => { if(e.target.closest('[data-plus]')){ addEnd = true; return $('#fMedia').click(); } const b = e.target.closest('[data-go]'); if(!b) return; const t0 = tools.querySelector(`[data-t="${b.dataset.go}"]`); if(t0 && !t0.classList.contains('on')) t0.click(); });
   function syncUI(){ $('.tm').textContent = fmt(t); $('.pl').innerHTML = ic(playing ? 'pause' : 'play'); if(!tlUser && P.mode === 'video'){ tl.scrollLeft = t * pps; tlSet = tl.scrollLeft; } }
-  tl.addEventListener('scroll', () => { if(Math.abs(tl.scrollLeft - tlSet) < 1) return; tlUser = true; clearTimeout(tlUT); tlUT = setTimeout(() => tlUser = false, 200); if(playing) pause(); seek(tl.scrollLeft / pps); }, {passive:true});
+  tl.addEventListener('scroll', () => { const mx = total() * pps; if(P.clips.length && tl.scrollLeft > mx + 1){ tl.scrollLeft = mx; } if(Math.abs(tl.scrollLeft - tlSet) < 1) return; tlUser = true; clearTimeout(tlUT); tlUT = setTimeout(() => tlUser = false, 200); if(playing) pause(); seek(tl.scrollLeft / pps); }, {passive:true});
   $('.pl').onclick = () => playing ? pause() : play();
   $('.eb-t').onclick = () => { const n = performance.now(); dbgN = n - dbgT < 600 ? dbgN + 1 : 1; dbgT = n; if(dbgN >= 5){ dbgN = 0; dbgOn = !dbgOn; localStorage.setItem('lq-debug', dbgOn ? '1' : '0'); say(dbgOn ? 'Debug on' : 'Debug off'); } };
   // قص المقطع من أطرافه

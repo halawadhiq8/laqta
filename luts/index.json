@@ -96,5 +96,85 @@
   "n": "LogC3 · Wide Gamut 3",
   "note": "كاميرات آري ALEXA.",
   "grey": 0.391
+ },
+ {
+  "k": "m4p_dlogm",
+  "co": "DJI",
+  "n": "Mavic 4 Pro · D-Log M",
+  "note": "لوت DJI الرسمي لماڤيك 4 برو بـ D-Log M.",
+  "grey": 0.482,
+  "src": "DJI official"
+ },
+ {
+  "k": "m4p_dlog",
+  "co": "DJI",
+  "n": "Mavic 4 Pro · D-Log",
+  "note": "لوت DJI الرسمي لماڤيك 4 برو بـ D-Log.",
+  "grey": 0.43,
+  "src": "DJI official"
+ },
+ {
+  "k": "m4p_dlogv",
+  "co": "DJI",
+  "n": "Mavic 4 Pro · D-Log Vivid",
+  "note": "نسخة DJI الحيوية لـ D-Log بماڤيك 4 برو.",
+  "grey": 0.458,
+  "src": "DJI official"
+ },
+ {
+  "k": "mini4p_dlogm",
+  "co": "DJI",
+  "n": "Mini 4 Pro · D-Log M",
+  "note": "لوت DJI الرسمي لميني 4 برو بـ D-Log M.",
+  "grey": 0.474,
+  "src": "DJI official"
+ },
+ {
+  "k": "op3_dlogm",
+  "co": "DJI Osmo",
+  "n": "Osmo Pocket 3 · D-Log M",
+  "note": "لوت DJI الرسمي لأوزمو بوكت 3 بـ D-Log M.",
+  "grey": 0.474,
+  "src": "DJI official"
+ },
+ {
+  "k": "oa6_dlogm",
+  "co": "DJI Osmo",
+  "n": "Osmo Action 6 · D-Log M",
+  "note": "لوت DJI الرسمي لأوزمو أكشن 6 بـ D-Log M.",
+  "grey": 0.457,
+  "src": "DJI official"
+ },
+ {
+  "k": "op3_spring",
+  "co": "DJI Osmo",
+  "n": "Pocket 3 Spring Pro",
+  "note": "ستايل DJI الرسمي (على Rec.709).",
+  "grey": 0.362,
+  "src": "DJI official"
+ },
+ {
+  "k": "op3_summer",
+  "co": "DJI Osmo",
+  "n": "Pocket 3 Summer Pro",
+  "note": "ستايل DJI الرسمي (على Rec.709).",
+  "grey": 0.457,
+  "src": "DJI official"
+ },
+ {
+  "k": "op3_autumn",
+  "co": "DJI Osmo",
+  "n": "Pocket 3 Autumn Pro",
+  "note": "ستايل DJI الرسمي (على Rec.709).",
+  "grey": 0.472,
+  "src": "DJI official"
+ },
+ {
+  "k": "op3_winter",
+  "co": "DJI Osmo",
+  "n": "Pocket 3 Winter Pro",
+  "note": "ستايل DJI الرسمي (على Rec.709).",
+  "grey": 0.333,
+  "src": "DJI official"
  }
 ]

@@ -220,13 +220,19 @@ export function createEditor(root, opts){
     for(let z = 0; z < 2; z++) for(let y = 0; y < 2; y++) for(let x = 0; x < 2; x++){ const w = (x ? fr : 1 - fr) * (y ? fg : 1 - fg) * (z ? fb : 1 - fb); if(!w) continue; const i = (((ib + z) * n + ig + y) * n + ir + x) * 3; o[0] += T[i] * w; o[1] += T[i + 1] * w; o[2] += T[i + 2] * w; } return o; }
   function mixTable(base, look){ const id = base + ':' + look; if(MX[id]) return MX[id]; const C = CV[base]; if(!C) return null; const L = lookLut(look); if(!L) return C; const u = new Uint8Array(C.length);
     for(let i = 0; i < C.length; i += 3){ const o = sample(L, C[i], C[i + 1], C[i + 2]); u[i] = clamp(Math.round(o[0]), 0, 255); u[i + 1] = clamp(Math.round(o[1]), 0, 255); u[i + 2] = clamp(Math.round(o[2]), 0, 255); } return MX[id] = u; }
+  function sampleN(T, n, r, g, b){ const q = (n - 1) / 255, m = n - 2; let fr = r * q, fg = g * q, fb = b * q, ir = Math.min(m, fr | 0), ig = Math.min(m, fg | 0), ib = Math.min(m, fb | 0); fr -= ir; fg -= ig; fb -= ib; const o = [0, 0, 0];
+    for(let z = 0; z < 2; z++) for(let y = 0; y < 2; y++) for(let x = 0; x < 2; x++){ const w = (x ? fr : 1 - fr) * (y ? fg : 1 - fg) * (z ? fb : 1 - fb); if(!w) continue; const i = (((ib + z) * n + ig + y) * n + ir + x) * 3; o[0] += T[i] * w; o[1] += T[i + 1] * w; o[2] += T[i + 2] * w; } return o; }
+  const stList = key => key === 'none' ? [] : key.startsWith('st:') ? key.slice(3).split('|') : [key];
+  function stackTable(key){ if(MX[key]) return MX[key]; const ts = stList(key).map(lutTable); if(ts.some(x => !x)) return null; const n = 33, u = new Uint8Array(n * n * n * 3); let i = 0;
+    for(let b = 0; b < n; b++) for(let g = 0; g < n; g++) for(let r = 0; r < n; r++){ let o = [r * 255 / 32, g * 255 / 32, b * 255 / 32]; for(const [m, T] of ts) o = sampleN(T, m, clamp(o[0], 0, 255), clamp(o[1], 0, 255), clamp(o[2], 0, 255)); u[i++] = clamp(Math.round(o[0]), 0, 255); u[i++] = clamp(Math.round(o[1]), 0, 255); u[i++] = clamp(Math.round(o[2]), 0, 255); }
+    return MX[key] = [n, u]; }
   // الجدول النهائي لأي مفتاح: [المقاس، البايتات]
-  function lutTable(key){ if(key.startsWith('cube:')){ const c = cubeData[key.slice(5)]; return c ? [c.n, c.d] : null; }
+  function lutTable(key){ if(key.startsWith('st:')) return stackTable(key); if(key.startsWith('cube:')){ const c = cubeData[key.slice(5)]; return c ? [c.n, c.d] : null; }
     if(key.startsWith('cv:')){ const k = key.slice(3); loadCv(k); return CV[k] ? [33, CV[k]] : null; }
     if(key.startsWith('mx:')){ const [, b, l] = key.split(':'); loadCv(b); const t = CV[b] && mixTable(b, l); return t ? [33, t] : null; }
     if(!LOOKS[key] || !LOOKS[key][2]) return null; const f = lookLut(key), u = new Uint8Array(f.length); for(let i = 0; i < f.length; i++) u[i] = clamp(Math.round(f[i]), 0, 255); return [33, u]; }
   function lutBytes(key){ return lutTable(key); }
-  function bindLut(key){ if(key === lutOn) return lutSize > 2; const b = lutBytes(key); if(!b && /^(cv|mx):/.test(key)) return false; gl.activeTexture(gl.TEXTURE1);
+  function bindLut(key){ if(key === lutOn) return lutSize > 2; const b = lutBytes(key); if(!b && /^(cv|mx|st):/.test(key)) return false; gl.activeTexture(gl.TEXTURE1);
     if(b){ gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB8, b[0], b[0], b[0], 0, gl.RGB, gl.UNSIGNED_BYTE, b[1]); lutSize = b[0]; } else { gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB8, 2, 2, 2, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(24)); lutSize = 2; }
     lutOn = key; return !!b; }
   function parseCube(txt){ let n = 0; const v = []; for(const line of txt.split(/\r?\n/)){ const s = line.trim(); if(!s || s[0] === '#') continue; const m = s.match(/^LUT_3D_SIZE\s+(\d+)/i); if(m){ n = +m[1]; continue; } if(/^[A-Z_]/i.test(s)) continue; const p = s.split(/\s+/).map(Number); if(p.length >= 3 && p.every(x => !isNaN(x))) v.push(p[0], p[1], p[2]); }
@@ -399,7 +405,7 @@ export function createEditor(root, opts){
   addEventListener('error', e => lqErr('js', e.error || e.message)); addEventListener('unhandledrejection', e => lqErr('promise', e.reason));
   function dbg(){ const el = root.querySelector('.ed-dbg'); if(!dbgOn){ if(el) el.hidden = true; return; } const n = performance.now(); if(n - dbgLast < 200) return; dbgLast = n;
     const c = P.clips[ci], s = c && SRC[c.s], v = s && s.kind === 'vid' ? s.el : null;
-    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v32${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
+    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v33${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
   let raf = 0; function loop(now){ raf = requestAnimationFrame(loop); dbgFr++; if(root.hidden && !exporting) return; try{ step(now); }catch(e){ lqErr('step', e); } try{ if(playing || dirtyF || anim()){ dirtyF = false; render(); } }catch(e){ lqErr('render', e); } try{ if(playing) syncUI(); }catch(e){ lqErr('ui', e); } dbg(); }
   raf = requestAnimationFrame(loop);
 
@@ -537,7 +543,7 @@ export function createEditor(root, opts){
   // اللوحات: التعديل يروح للمقطع المختار، أو لكل المقاطع إذا ما فيه اختيار
   const target = () => selClip() || P.clips[ci];
   function setVal(fn){ const c = selClip(); (c ? [c] : P.clips).forEach(fn); dirtyF = true; cTm(); }
-  let colTab = 'light', hslI = 0, capDraft = '', xfK = 'z', adjK = 'exp', fxK = 'grain', lutG = 'pal', lutCat = 'iphone', lutBase = {}, convCo = '', gCat = '', sfxPick = null, sfxCat = (SLIB.cats[0] || [''])[0];
+  let colTab = 'light', hslI = 0, capDraft = '', xfK = 'z', adjK = 'exp', fxK = 'grain', lutMulti = false, lutG = 'pal', lutCat = 'iphone', lutBase = {}, convCo = '', gCat = '', sfxPick = null, sfxCat = (SLIB.cats[0] || [''])[0];
   const scope = () => P.mode === 'photo' ? '' : `<div class="ed-scope">${selClip() ? 'على هالمقطع بس' : P.clips.length > 1 ? 'على كل المقاطع · اختار مقطع من تحت عشان تعدله بروحه' : ''}</div>`;
   const slider = (v, a, b, lab, key = '') => `<div class="ed-sl"><input type="range" min="${a}" max="${b}" value="${v}" ${key ? `data-k="${key}"` : ''}><output>${lab}</output></div>`;
   const cats = () => { const s = new Map([['سيارتي', []]]); Object.entries(G.TYPES).forEach(([k, d]) => { if(!LIB.has(k) || HIDE_T.has(k)) return; if(P.mode === 'photo' && (d.full || d.cat === 'انتقالات')) return; if(!s.has(d.cat)) s.set(d.cat, []); s.get(d.cat).push(k); }); if(!s.get('سيارتي').length) s.delete('سيارتي'); return s; };
@@ -601,8 +607,8 @@ export function createEditor(root, opts){
       if(i % 5 === 4) await new Promise(r => setTimeout(r, 0)); } }
 
   // أقسام الـ LUTs: درون، سوني S-Log3، آيفون Log، آيفون عادي، والتحويل الأساسي لكل شركة
-  const LCATS = [['drone', 'Drone LUTs', ['dlog']], ['slog', 'Sony S-Log3', ['slog3c', 'slog3']], ['ilog', 'iPhone Log', ['applelog']], ['iphone', 'iPhone LUTs', null], ['conv', 'Log → Rec.709', null], ['mine', 'ملفاتي', null]];
-  const CAT_NOTE = {drone:'للتصوير بـ D-Log. التحويل الأساسي أول وحدة، والباقي ستايلات مبنية فوقه. إذا درونك يصور D-Log M (Mini 4 Pro، Air 3) ارفع لوت DJI الرسمي من «ملفاتي».',
+  const LCATS = [['drone', 'Drone LUTs', ['m4p_dlogm', 'm4p_dlog', 'm4p_dlogv', 'mini4p_dlogm', 'dlog']], ['osmo', 'DJI Osmo', ['op3_dlogm', 'oa6_dlogm']], ['slog', 'Sony S-Log3', ['slog3c', 'slog3']], ['ilog', 'iPhone Log', ['applelog']], ['iphone', 'iPhone LUTs', null], ['conv', 'Log → Rec.709', null], ['mine', 'ملفاتي', null]];
+  const CAT_NOTE = {drone:'للتصوير بـ D-Log. التحويل الأساسي أول وحدة، والباقي ستايلات مبنية فوقه. فيها لوتات DJI الرسمية لماڤيك 4 برو (D-Log M وD-Log وVivid) وميني 4 برو (D-Log M).',
     slog:'للتصوير بـ S-Log3. اختار Cine أو Gamut3 حسب إعداد كاميرتك، وصوّر +1 إلى +2 ستوب.', ilog:'للتصوير بـ Apple Log (آيفون 15 برو وأحدث). أول وحدة تحويل نظيف، والباقي ستايلات.',
     iphone:'للتصوير العادي من الآيفون أو أي جوال (مو Log).', conv:'التحويل الأساسي من Log كل شركة إلى Rec.709، من المعادلات الرسمية. استخدمه كبداية وبعدين عدّل الألوان.'};
   const nameOfCv = k => { const x = CVI.find(p => p.k === k); return x ? x.n : k; };
@@ -617,8 +623,8 @@ export function createEditor(root, opts){
     else { h += `<div class="hsl-c">${HSLC.map(([n, col], i) => `<button data-hsli="${i}" class="${i === hslI ? 'on' : ''}${HV[i] || HV[8 + i] || HV[16 + i] ? ' set' : ''}" style="--hc:${col}" aria-label="${n}"></button>`).join('')}</div><div class="cg">`
       + row('Hue', HV[hslI], -100, `data-hsl="${hslI}"`, 'tr-hue') + row('Saturation', HV[8 + hslI], -100, `data-hsl="${8 + hslI}"`, 'tr-hs') + row('Luminance', HV[16 + hslI], -100, `data-hsl="${16 + hslI}"`, 'tr-hl') + `</div>`; }
     return h; }
-  function lutPanel(c){ const cat = LCATS.find(x => x[0] === lutCat) || LCATS[3]; let h = `<div class="ed-chips">${LCATS.map(([k, n]) => `<button data-lc="${k}" class="${k === lutCat ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-    const item = (key, name, extra = '') => `<button class="ed-lt${c.lut === key ? ' on' : ''}" data-lut="${key}"><canvas data-th="${key}" width="64" height="80"></canvas><span>${esc(name)}</span>${extra}</button>`;
+  function lutPanel(c){ const cat = LCATS.find(x => x[0] === lutCat) || LCATS[3]; let h = `<div class="ed-chips">${LCATS.map(([k, n]) => `<button data-lc="${k}" class="${k === lutCat ? 'on' : ''}">${n}</button>`).join('')}<button data-lmulti class="stk${lutMulti ? ' on' : ''}" translate="no">${ic('plus')}Stack</button></div>`;
+    const stl = stList(c.lut), item = (key, name, extra = '') => `<button class="ed-lt${(lutMulti ? stl.includes(key) : c.lut === key) ? ' on' : ''}" data-lut="${key}">${lutMulti && stl.includes(key) ? `<b class="st-n">${stl.indexOf(key) + 1}</b>` : ''}<canvas data-th="${key}" width="64" height="80"></canvas><span>${esc(name)}</span>${extra}</button>`;
     let note = '';
     if(lutCat === 'mine') h += `<div class="ed-luts"><button class="ed-lt imp" data-imp>${ic('up')}<span>رفع .cube</span></button>${CUBES.map(x => `<button class="ed-lt${c.lut === 'cube:' + x.id ? ' on' : ''}" data-lut="cube:${x.id}"><i class="cb">${x.n}³</i><span>${esc(x.name)}</span></button>`).join('')}</div>`, note = 'ارفع ملفات .cube من عندك (مثل لوتات DJI أو سوني الرسمية) وتنحفظ للمرة الجاية.';
     else if(lutCat === 'conv'){ const cos = [...new Set(CVI.map(p => p.co))]; if(!cos.includes(convCo)) convCo = cos[0] || '';
@@ -629,7 +635,8 @@ export function createEditor(root, opts){
       if(!cat[2]) h += groups + `<div class="ed-luts">${item('none', 'الأصل')}${looks.map(x => item(x, LOOKS[x][0])).join('')}</div>`;
       else { const bases = cat[2].filter(b => !CVI.length || CVI.some(p => p.k === b)), base = bases.includes(lutBase[lutCat]) ? lutBase[lutCat] : bases[0]; lutBase[lutCat] = base; loadCv(base);
         if(bases.length > 1) h += `<div class="ed-chips sm">${bases.map(b => `<button data-lb="${b}" class="${b === base ? 'on' : ''}">${esc(nameOfCv(b))}</button>`).join('')}</div>`;
-        h += groups + `<div class="ed-luts">${item('none', 'الأصل (Log)')}${item('cv:' + base, 'Rec.709 أساسي')}${looks.map(x => item('mx:' + base + ':' + x, LOOKS[x][0])).join('')}</div>`; } }
+        const djiG = lutCat === 'osmo' ? [['op3_spring', 'DJI Spring Pro'], ['op3_summer', 'DJI Summer Pro'], ['op3_autumn', 'DJI Autumn Pro'], ['op3_winter', 'DJI Winter Pro']] : []; djiG.forEach(([k]) => loadCv(k));
+        h += groups + `<div class="ed-luts">${item('none', 'الأصل (Log)')}${item('cv:' + base, 'Rec.709 أساسي')}${djiG.map(([k, n]) => item('st:cv:' + base + '|cv:' + k, n)).join('')}${looks.map(x => item('mx:' + base + ':' + x, LOOKS[x][0])).join('')}</div>`; } }
     // بدون شرح تحت كل LUT (طلب المستخدم)، بس تعليمة الرفع في «ملفاتي»
     return h + (note ? `<p class="ed-note">${note}</p>` : '') + (c.lut !== 'none' ? slider(Math.round(c.lk * 100), 0, 100, Math.round(c.lk * 100) + '%') : ''); }
   function applyTable(d, T, n){ const q = (n - 1) / 255; for(let i = 0; i < d.length; i += 4){ let fr = d[i] * q, fg = d[i + 1] * q, fb = d[i + 2] * q, ir = Math.min(n - 2, fr | 0), ig = Math.min(n - 2, fg | 0), ib = Math.min(n - 2, fb | 0); fr -= ir; fg -= ig; fb -= ib; let r = 0, g = 0, b = 0;
@@ -695,6 +702,8 @@ export function createEditor(root, opts){
     if('crst' in d){ setVal(x => { const t = CTABS.find(q => q[0] === colTab); if(t[2]) t[2].forEach(k => x.g[k] = 0); else if(colTab === 'wheels') x.cw = zeroW(); else x.hsl = zeroH(); }); commit(); return view('adj'); }
     if(d.rst){ setVal(x => { if(d.rst === 'g') x.g = zeroG(); else if(d.rst === 'xf') x.xf = zeroX(); else x.fx = zeroF(); }); return view(cur); }
     if(d.lc){ lutCat = d.lc; return view('lut'); } if(d.lb){ lutBase[lutCat] = d.lb; return view('lut'); } if(d.co){ convCo = d.co; return view('lut'); } if(d.lg){ lutG = d.lg; return view('lut'); } if('imp' in d) return $('#fCube').click();
+    if('lmulti' in d){ lutMulti = !lutMulti; return view('lut'); }
+    if(d.lut && lutMulti){ let L = stList(c.lut); L = d.lut === 'none' ? [] : L.includes(d.lut) ? L.filter(x => x !== d.lut) : [...L, d.lut]; const v = !L.length ? 'none' : L.length === 1 ? L[0] : 'st:' + L.join('|'); setVal(x => { x.lut = v; x.lk = 1; }); return view('lut'); }
     if(d.lut){ const v = d.lut !== 'none' && c.lut === d.lut ? 'none' : d.lut; setVal(x => { x.lut = v; x.lk = 1; }); return view('lut'); } // ضغطة ثانية تشيله
     if(d.tr){ const cur0 = selClip() ? c.tr : (P.clips[1] || {}).tr; const v = d.tr !== 'none' && cur0 === d.tr ? 'none' : d.tr; if(selClip()) setVal(x => x.tr = v); else P.clips.forEach((x, i) => { if(i) x.tr = v; }); cTm(); renderTL(); if(v === 'none'){ pause(); return view('tr'); } const st = starts(); const j = selClip() ? sel.i : 1; if(st[j] !== undefined && j > 0){ pause(); seek(Math.max(0, st[j] - .6)); play(); } return view('tr'); }
     if(d.sp){ pause(); const st = starts()[sel.i]; const lt = c.in + (t - st) * c.sp; c.sp = c.sp === +d.sp ? 1 : +d.sp; commit(); renderTL(); seek(starts()[sel.i] + (lt - c.in) / c.sp); return view('speed'); }

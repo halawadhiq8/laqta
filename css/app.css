@@ -407,3 +407,8 @@ input[type=range]::-moz-range-track{height:4px;background:var(--c3)}
 .ed-grid.bgs{grid-template-columns:repeat(4,1fr)}
 .ed-grid.bgs canvas{width:100%;height:auto;aspect-ratio:9/16;border-radius:8px;display:block;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
 .ed-dbg{position:absolute;left:6px;right:6px;top:6px;z-index:5;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.78);color:#9fe;font:500 10.5px/1.45 ui-monospace,Menlo,monospace;pointer-events:none;word-break:break-word;direction:ltr;text-align:left}
+/* تركيب أكثر من LUT */
+.ed-lt{position:relative}
+.ed-lt .st-n{position:absolute;top:4px;right:6px;z-index:1;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--c6);color:#050C0E;font:700 11px/20px var(--f);text-align:center}
+.ed-chips .stk{display:inline-flex;align-items:center;gap:4px;border:1.5px dashed rgba(233,147,32,.55)}
+.ed-chips .stk svg{width:14px;height:14px}

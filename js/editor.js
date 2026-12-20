@@ -277,7 +277,11 @@ export function createEditor(root, opts){
   function audio(){ if(actx) return; try{ actx = new (window.AudioContext || window.webkitAudioContext)(); master = actx.createGain(); master.connect(actx.destination); Object.values(SRC).forEach(hookAudio); }catch(e){ actx = null; } }
   function hookAudio(s){ if(!actx || s.node || s.kind !== 'vid') return; try{ s.node = actx.createGain(); actx.createMediaElementSource(s.el).connect(s.node); s.node.connect(master); }catch(e){} }
   async function sfxBuf(name){ if(SB[name]) return SB[name]; audio(); if(!actx) return null; SB[name] = fetch('sfx/' + name + '.m4a').then(r => r.arrayBuffer()).then(a => actx.decodeAudioData(a)).catch(() => null); return SB[name]; }
-  async function blip(name, vol, when){ const b = await sfxBuf(name); if(!b || !actx) return; const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = b; g.gain.value = vol * (SG[name] || 1); s.connect(g); g.connect(master); s.start(when || 0); }
+  async function blip(name, vol, when){ const b = await sfxBuf(name); if(!b || !actx) return; const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = b; g.gain.value = vol * (SG[name] || 1); s.connect(g); g.connect(master); s.start(when || 0); return s; }
+  // معاينة صوت من المكتبة: ضغطة تشغّل، والضغطة الثانية توقفه على طول
+  let prevSrc = null;
+  function stopPrev(){ if(prevSrc){ try{ prevSrc.stop(); }catch(e){} prevSrc = null; } }
+  async function preview(name){ stopPrev(); const s = await blip(name, .8); if(s){ prevSrc = s; s.onended = () => { if(prevSrc === s) prevSrc = null; }; } }
   // كل المؤثرات اللي لازم تشتغل: اللي حطها المستخدم + صوت الموشن + صوت الانتقالات
   function cues(){ const out = P.sfx.map(x => ({t:Math.max(0, x.at - (SY[x.name] || 0)), n:x.name, v:x.vol}));
     P.items.forEach(g => { if(g.kind === 'cap') return; const n = g.sfx; if(n && SY[n] !== undefined) out.push({t:Math.max(0, g.at - (SY[n] || 0)), n, v:g.sfxVol ?? .6}); });
@@ -426,7 +430,7 @@ export function createEditor(root, opts){
       if(b.moved){ commit(); renderTL(); return; }
       const was = sel && sel.k === b.k && (b.k === 'music' || sel.id === b.id); sel = was ? null : (b.k === 'music' ? {k:'music'} : {k:b.k, id:b.id});
       if(sel && b.k !== 'music' && (t < b.o.at || t > b.o.at + (b.o.dur || .5))){ pause(); seek(b.o.at + .05); }
-      if(sel && b.k === 'sfx') blip(b.o.name, b.o.vol);
+      if(sel && b.k === 'sfx') preview(b.o.name); else stopPrev();
       renderTL(); tool(); dirtyF = true; };
     lane.addEventListener('pointerup', end); lane.addEventListener('pointercancel', end); });
 
@@ -610,24 +614,24 @@ export function createEditor(root, opts){
     if(d.rst){ setVal(x => { if(d.rst === 'g') x.g = zeroG(); else if(d.rst === 'xf') x.xf = zeroX(); else x.fx = zeroF(); }); return view(cur); }
     if(d.lc){ lutCat = d.lc; return view('lut'); } if(d.lb){ lutBase[lutCat] = d.lb; return view('lut'); } if(d.co){ convCo = d.co; return view('lut'); } if(d.lg){ lutG = d.lg; return view('lut'); } if('imp' in d) return $('#fCube').click();
     if(d.lut){ const v = d.lut !== 'none' && c.lut === d.lut ? 'none' : d.lut; setVal(x => { x.lut = v; x.lk = 1; }); return view('lut'); } // ضغطة ثانية تشيله
-    if(d.tr){ const cur0 = selClip() ? c.tr : (P.clips[1] || {}).tr; const v = d.tr !== 'none' && cur0 === d.tr ? 'none' : d.tr; if(selClip()) setVal(x => x.tr = v); else P.clips.forEach((x, i) => { if(i) x.tr = v; }); cTm(); renderTL(); if(v === 'none') return view('tr'); const st = starts(); const j = selClip() ? sel.i : 1; if(st[j] !== undefined && j > 0){ pause(); seek(Math.max(0, st[j] - .6)); play(); } return view('tr'); }
+    if(d.tr){ const cur0 = selClip() ? c.tr : (P.clips[1] || {}).tr; const v = d.tr !== 'none' && cur0 === d.tr ? 'none' : d.tr; if(selClip()) setVal(x => x.tr = v); else P.clips.forEach((x, i) => { if(i) x.tr = v; }); cTm(); renderTL(); if(v === 'none'){ pause(); return view('tr'); } const st = starts(); const j = selClip() ? sel.i : 1; if(st[j] !== undefined && j > 0){ pause(); seek(Math.max(0, st[j] - .6)); play(); } return view('tr'); }
     if(d.sp){ pause(); const st = starts()[sel.i]; const lt = c.in + (t - st) * c.sp; c.sp = c.sp === +d.sp ? 1 : +d.sp; commit(); renderTL(); seek(starts()[sel.i] + (lt - c.in) / c.sp); return view('speed'); }
     if(d.mv){ c.mv = c.mv === d.mv ? 'none' : d.mv; commit(); dirtyF = true; if(P.mode === 'video'){ pause(); seek(starts()[sel ? sel.i : ci]); play(); } return view('mv'); }
     if('mute' in d){ c.vol = c.vol === 0 ? 1 : 0; commit(); renderTL(); return view('vol'); }
     if(d.rt){ P.ratio = P.ratio === d.rt ? 'orig' : d.rt; commit(); layout(); return view('ratio'); } if(d.fit){ P.fit = P.fit === d.fit ? 'cover' : d.fit; commit(); dirtyF = true; return view('ratio'); }
     if(d.gc){ gCat = d.gc; return view('motion'); }
-    if(d.gt && d.gt === lastGt && P.items.some(x => x.id === lastGid)){ P.items = P.items.filter(x => x.id !== lastGid); lastGt = lastGid = null; sel = null; commit(); renderTL(); tool(); dirtyF = true; say('انشال'); return view('motion'); }
+    if(d.gt && d.gt === lastGt && P.items.some(x => x.id === lastGid)){ pause(); P.items = P.items.filter(x => x.id !== lastGid); lastGt = lastGid = null; sel = null; commit(); renderTL(); tool(); dirtyF = true; say('انشال'); return view('motion'); }
     if(d.gt){ const g = G.make(d.gt, P.mode === 'photo' ? 0 : t); if(P.mode === 'photo'){ g.at = 0; g.dur = 10; } else g.at = Math.min(t, Math.max(0, total() - g.dur));
       P.items.push(g); sel = {k:'item', id:g.id}; const pf = (G.TYPES[d.gt].fields || []).find(f => f[2] === 'FONT'); loadFont(g.p.font || (pf && g.p[pf[0]]) || 'Tajawal'); loadFont('Tajawal');
       commit(); renderTL(); tool(); if(P.mode === 'video'){ seek(g.at); play(); setTimeout(() => playing && t > g.at + Math.min(g.dur, 2.2) && pause(), 2300); } lastGt = d.gt; lastGid = g.id; return view('motion'); }
     if('here' in d){ const g = selItem(); g.at = Math.min(t, Math.max(0, total() - .1)); commit(); renderTL(); return view('time'); }
     if(d.capgo){ const txt = $('#capTxt').value.trim(); if(!txt){ say('اكتب الكلام أول'); return; } const n = makeCaps(txt, +$('#capPer').value, d.capgo === 'here' ? t : 0, total()); loadFont(P.cap.font); commit(); renderTL(); say(`سويت ${n} كابشن`); seek(d.capgo === 'here' ? t : 0); dirtyF = true; return; }
     if(d.cs){ P.cap.style = P.cap.style === d.cs ? 'bold' : d.cs; commit(); dirtyF = true; return view(cur); }
-    if(d.sfc){ sfxCat = d.sfc; return view(cur); }
+    if(d.sfc){ stopPrev(); sfxCat = d.sfc; return view(cur); }
     if(d.sf){ const s = sel && sel.k === 'sfx' ? sfxOf(sel.id) : null;
-      if(s && s.name === d.sf){ P.sfx = P.sfx.filter(x => x.id !== s.id); sel = null; commit(); renderTL(); tool(); say('انشال الصوت'); return view('sfx'); }
-      if(!s && sfxPick === d.sf){ sfxPick = null; return view(cur); }
-      if(s){ s.name = d.sf; commit(); renderTL(); } else sfxPick = d.sf; blip(d.sf, .8); return view(cur); }
+      if(s && s.name === d.sf){ stopPrev(); P.sfx = P.sfx.filter(x => x.id !== s.id); sel = null; commit(); renderTL(); tool(); say('انشال الصوت'); return view('sfx'); }
+      if(!s && sfxPick === d.sf){ stopPrev(); sfxPick = null; return view(cur); }
+      if(s){ s.name = d.sf; commit(); renderTL(); } else sfxPick = d.sf; preview(d.sf); return view(cur); }
     if('sfadd' in d){ if(!sfxPick) return; const s = {id:uid(), name:sfxPick, at:t, vol:.8}; P.sfx.push(s); commit(); renderTL(); say('انضاف ' + SFXN[sfxPick]); return; } });
 
   // ---------- الشريط اللي فوق ----------

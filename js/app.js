@@ -17,7 +17,8 @@ const ed = createEditor(edEl, {onExit(){
   ed.close(); home.hidden = false; history.replaceState(null, '', location.pathname); }});
 
 async function go(mode, files){ home.hidden = true; const ok = await ed.open(mode, files); if(!ok){ home.hidden = false; return; } history.pushState({ed:1}, '', '#edit'); }
-document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => $('#pickV').click());
+// المشروع ينفتح فاضي، والفيديو والصور والخلفيات تنضاف من داخله
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go('video', []));
 $('#pickV').onchange = e => { const f = e.target.files; if(f && f.length) go('video', [...f]); e.target.value = ''; };
 addEventListener('popstate', () => { if(!edEl.hidden){ if(ed.hasWork() && !confirm(window.lqT('تطلع من المشروع؟ التعديلات ما تنحفظ.'))){ history.pushState({ed:1}, '', '#edit'); return; } ed.close(); home.hidden = false; } });
 addEventListener('beforeunload', e => { if(!edEl.hidden && ed.hasWork()){ e.preventDefault(); e.returnValue = ''; } });

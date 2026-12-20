@@ -2,6 +2,7 @@
    الفيديو والصور ينرسمون بـ WebGL2 (ألوان + LUT + ايفكتات + انتقالات + حركة)، وبعدها فوقهم الموشن والكابشن بكانفس 2D،
    والتصدير من الكانفس نفسه مع الصوت (المقاطع + الموسيقى + المؤثرات). كل شي يصير على الجهاز. */
 import {LOOKS, GROUPS, NOTES, lut as lookLut, process as gradePx} from './looks.js';
+import {BGS} from './bgs.js';
 const G = window.MontajiGFX;
 // بدون إيموجي نهائياً: أي نص ينرسم بالكانفس (موشن، كابشن، نصوص المستخدم) ينشال منه الإيموجي
 const EMO = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u20E3\u200D]/gu;
@@ -44,6 +45,7 @@ const I = {
   movie:'<path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M8 4l0 16"/><path d="M16 4l0 16"/><path d="M4 8l4 0"/><path d="M4 16l4 0"/><path d="M4 12l16 0"/><path d="M16 8l4 0"/><path d="M16 16l4 0"/>',
   photo:'<path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12z"/><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5"/><path d="M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3"/>',
   plus:'<path d="M12 5l0 14"/><path d="M5 12l14 0"/>',
+  bg:'<path d="M4 8l4 -4"/><path d="M14 4l-10 10"/><path d="M4 20l16 -16"/><path d="M20 10l-10 10"/><path d="M20 16l-4 4"/>',
   left:'<path d="M15 6l-6 6l6 6"/>', right:'<path d="M9 6l6 6l-6 6"/>', back:'<path d="M9 6l6 6l-6 6"/>',
   copy:'<path d="M7 7m0 2.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667z"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/>',
   ratio:'<path d="M3 5m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z"/><path d="M7 12v-3h3"/><path d="M17 12v3h-3"/>',
@@ -183,7 +185,7 @@ export function createEditor(root, opts){
   const $ = s => root.querySelector(s), $$ = s => [...root.querySelectorAll(s)];
   root.innerHTML = `
     <div class="ed-top"><button data-a="exit" aria-label="إغلاق">${ic('x')}</button><b class="ed-title"></b><span class="sp"></span><button data-a="save" class="sv">${ic('dl')}<span>تصدير</span></button></div>
-    <div class="ed-stage"><div class="ed-under"></div><canvas id="cv"></canvas><span class="ed-hint" hidden></span></div>
+    <div class="ed-stage"><div class="ed-under"></div><canvas id="cv"></canvas><div class="ed-empty"><button data-e="add">${ic('plus')}<span>أضف فيديو أو صورة</span></button><button data-e="bg">${ic('bg')}<span>خلفيات جاهزة</span></button></div><span class="ed-hint" hidden></span></div>
     <div class="ed-bar" dir="ltr"><div class="eb-l"><button data-a="undo" class="ic" aria-label="تراجع" disabled>${ic('undo')}</button></div><button class="pl" aria-label="تشغيل">${ic('play')}</button><div class="eb-r"><span class="eb-t"><b class="tm">00:00.0</b> / <span class="du">00:00.0</span></span><button data-a="full" class="ic" aria-label="ملء الشاشة">${ic('full')}</button></div></div>
     <div class="ed-tlw"><div class="ed-tl" dir="ltr"><div class="ed-ruler"></div><div class="ed-track"></div><div class="ed-lane" data-lane="v"></div><div class="ed-lane" data-lane="a"></div></div><i class="ed-head"></i></div>
     <div class="ed-panel" hidden></div>
@@ -278,10 +280,11 @@ export function createEditor(root, opts){
   async function addFiles(files, replace){ let list = [...files].filter(f => P.mode === 'photo' ? isImg(f) : isImg(f) || isVid(f)); if(!list.length){ say('اختار ' + (P.mode === 'photo' ? 'صورة' : 'فيديو أو صورة')); return; }
     say('لحظة… أجهز الملفات'); pause();
     if(P.mode === 'photo'){ list = list.slice(0, 1); if(P.clips.length){ const old = P.clips[0]; const s = await loadSrc(list[0]); if(!s) return say('ما قدرت أفتح الصورة'); const n = newClip(s.id, 0, 10); Object.assign(n, {g:old.g, fx:old.fx, lut:old.lut, lk:old.lk, mv:'none'}); P.clips = [n]; commit(); layout(); seek(PHOTO_T); return say(''); } }
-    const first = !P.clips.length; let pos = first ? 0 : at(t)[0] + 1;
-    for(const f of list){ const s = await loadSrc(f); if(!s){ say('ما قدرت أفتح ' + f.name); continue; } const c = newClip(s.id, 0, s.kind === 'img' ? (P.mode === 'photo' ? 10 : 3) : s.dur); if(P.mode === 'photo') c.mv = 'none'; P.clips.splice(pos++, 0, c); thumbs(s); }
+    const first = !P.clips.length; let pos = first || addEnd ? P.clips.length : at(t)[0] + 1; addEnd = false; const added = [];
+    for(const f of list){ const s = await loadSrc(f); if(!s){ say('ما قدرت أفتح ' + f.name); continue; } const c = newClip(s.id, 0, s.kind === 'img' ? (P.mode === 'photo' ? 10 : imgDur) : s.dur); if(P.mode === 'photo' || imgDur !== 3) c.mv = 'none'; P.clips.splice(pos++, 0, c); added.push(c); thumbs(s); }
     if(!P.clips.length){ say('ما قدرت أفتح الملف'); return false; }
-    commit(); layout(); renderTL(); seek(first ? (P.mode === 'photo' ? PHOTO_T : 0) : t); tool(); say(''); return true; }
+    commit(); layout(); renderTL(); seek(first ? (P.mode === 'photo' ? PHOTO_T : 0) : starts()[P.clips.indexOf(added[0])] ?? t); tool(); say(''); return added; }
+  let addEnd = false, imgDur = 3;
   $('#fMedia').onchange = e => { const f = e.target.files; if(f && f.length) addFiles(f); e.target.value = ''; };
   $('#fCube').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if(!f) return; const c = parseCube(await f.text()); if(!c){ say('ملف LUT مو صالح (لازم .cube ثلاثي الأبعاد)'); return; }
     const id = 'c' + Date.now().toString(36), name = f.name.replace(/\.cube$/i, '').slice(0, 24); cubeData[id] = c; let b = ''; for(let i = 0; i < c.d.length; i += 8192) b += String.fromCharCode.apply(null, c.d.subarray(i, i + 8192));
@@ -413,7 +416,8 @@ export function createEditor(root, opts){
   let tlSet = -1, tlUser = false, tlUT = 0;
   function renderTL(){ if(P.mode === 'photo') return; const st = starts(), half = tl.clientWidth / 2, T0 = total(); [track, laneV, laneA].forEach(e => e.style.padding = `0 ${half}px`); laneV.style.width = laneA.style.width = (T0 * pps + half * 2) + 'px';
     const sc = selClip();
-    track.innerHTML = P.clips.map((c, i) => `<div class="ed-clip${c === sc ? ' on' : ''}${SRC[c.s].kind === 'img' ? ' im' : ''}" data-i="${i}" style="width:${Math.max(8, dur(c) * pps)}px">${c.tr !== 'none' && i ? `<em class="trm">${ic('tr')}</em>` : ''}<canvas></canvas><span>${c.sp !== 1 ? c.sp + 'x · ' : ''}${fmt(dur(c)).replace(/^00:/, '')}${c.vol === 0 ? ' · صامت' : ''}</span>${c === sc ? '<b class="hl"></b><b class="hr"></b>' : ''}</div>`).join('');
+    track.innerHTML = P.clips.map((c, i) => `<div class="ed-clip${c === sc ? ' on' : ''}${SRC[c.s].kind === 'img' ? ' im' : ''}" data-i="${i}" style="width:${Math.max(8, dur(c) * pps)}px">${c.tr !== 'none' && i ? `<em class="trm">${ic('tr')}</em>` : ''}<canvas></canvas><span>${c.sp !== 1 ? c.sp + 'x · ' : ''}${fmt(dur(c)).replace(/^00:/, '')}${c.vol === 0 ? ' · صامت' : ''}</span>${c === sc ? '<b class="hl"></b><b class="hr"></b>' : ''}</div>`).join('') + `<button class="ed-plus" data-plus aria-label="إضافة">${ic('plus')}</button>`;
+    root.classList.toggle('empty', !P.clips.length);
     track.querySelectorAll('.ed-clip').forEach(el => { const c = P.clips[+el.dataset.i], s = SRC[c.s], cvs = el.querySelector('canvas'), W = Math.max(8, Math.round(dur(c) * pps)), H = 112; cvs.width = W * 2; cvs.height = H;
       const g = cvs.getContext('2d'); g.fillStyle = '#222'; g.fillRect(0, 0, W * 2, H); if(!s.th.length) return; const tw = H;
       for(let x = 0; x < W * 2; x += tw){ const tt = c.in + (x + tw / 2) / 2 / pps * c.sp; let best = s.th[0]; for(const th of s.th) if(Math.abs(th.t - tt) < Math.abs(best.t - tt)) best = th; const cw = best.c.width, ch = best.c.height, m = Math.min(cw, ch); g.drawImage(best.c, (cw - m) / 2, (ch - m) / 2, m, m, x, 0, H, H); } });
@@ -431,7 +435,7 @@ export function createEditor(root, opts){
     if(!P.items.length){ laneV.style.height = ''; laneV.innerHTML = `<button class="ed-add" data-go="motion" style="left:${half}px;width:${addW}px">${ic('plus')}<span>إضافة نص أو موشن</span></button>`; }
     if(!P.music && !P.sfx.length) laneA.innerHTML = `<button class="ed-add" data-go="sfx" style="left:${half}px;width:${addW}px">${ic('plus')}<span>إضافة صوت</span></button>`;
     $('.du').textContent = fmt(T0); syncUI(); }
-  tl.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if(!b) return; const t0 = tools.querySelector(`[data-t="${b.dataset.go}"]`); if(t0 && !t0.classList.contains('on')) t0.click(); });
+  tl.addEventListener('click', e => { if(e.target.closest('[data-plus]')){ addEnd = true; return $('#fMedia').click(); } const b = e.target.closest('[data-go]'); if(!b) return; const t0 = tools.querySelector(`[data-t="${b.dataset.go}"]`); if(t0 && !t0.classList.contains('on')) t0.click(); });
   function syncUI(){ $('.tm').textContent = fmt(t); $('.pl').innerHTML = ic(playing ? 'pause' : 'play'); if(!tlUser && P.mode === 'video'){ tl.scrollLeft = t * pps; tlSet = tl.scrollLeft; } }
   tl.addEventListener('scroll', () => { if(Math.abs(tl.scrollLeft - tlSet) < 1) return; tlUser = true; clearTimeout(tlUT); tlUT = setTimeout(() => tlUser = false, 200); if(playing) pause(); seek(tl.scrollLeft / pps); }, {passive:true});
   $('.pl').onclick = () => playing ? pause() : play();
@@ -477,7 +481,7 @@ export function createEditor(root, opts){
   stage.addEventListener('click', e => { if(e.target === cv) return; if(sel){ sel = null; renderTL(); tool(); dirtyF = true; } });
 
   // ---------- الأدوات ----------
-  const MAIN_V = [['add', 'plus', 'إضافة'], ['motion', 'layers', 'موشن'], ['caps', 'cc', 'كابشن'], ['sfx', 'bolt', 'SFX'], ['music', 'music', 'موسيقى'], ['ratio', 'ratio', 'المقاس'], ['crop', 'crop', 'زوم وميلان'], ['adj', 'adj', 'Color'], ['lut', 'lut', 'LUTs'], ['fx', 'fx', 'ايفكتات'], ['tr', 'tr', 'انتقالات']];
+  const MAIN_V = [['add', 'plus', 'إضافة'], ['bg', 'bg', 'خلفيات'], ['motion', 'layers', 'موشن'], ['caps', 'cc', 'كابشن'], ['sfx', 'bolt', 'SFX'], ['music', 'music', 'موسيقى'], ['ratio', 'ratio', 'المقاس'], ['crop', 'crop', 'زوم وميلان'], ['adj', 'adj', 'Color'], ['lut', 'lut', 'LUTs'], ['fx', 'fx', 'ايفكتات'], ['tr', 'tr', 'انتقالات']];
   const MAIN_P = [['swap', 'swap', 'تغيير الصورة'], ['adj', 'adj', 'Color'], ['lut', 'lut', 'LUTs'], ['fx', 'fx', 'ايفكتات'], ['ratio', 'ratio', 'القص'], ['motion', 'text', 'نص وملصقات']];
   const CLIP = [['done', 'check', 'تم'], ['split', 'cut', 'قص'], ['speed', 'speed', 'السرعة'], ['vol', 'vol', 'الصوت'], ['mv', 'move', 'حركة'], ['crop', 'crop', 'زوم وميلان'], ['adj', 'adj', 'Color'], ['lut', 'lut', 'LUTs'], ['fx', 'fx', 'ايفكتات'], ['tr', 'tr', 'انتقال'], ['ml', 'left', 'قدّام'], ['mr', 'right', 'ورا'], ['dup', 'copy', 'تكرار'], ['rm', 'trash', 'حذف']];
   const ITEM = [['done', 'check', 'تم'], ['edit', 'edit', 'تعديل'], ['time', 'clock', 'التوقيت'], ['dup', 'copy', 'تكرار'], ['rm', 'trash', 'حذف']];
@@ -487,12 +491,13 @@ export function createEditor(root, opts){
   let cur = '';
   function toolList(){ if(!sel) return P.mode === 'photo' ? MAIN_P : MAIN_V; if(sel.k === 'clip') return P.mode === 'photo' ? MAIN_P : CLIP; if(sel.k === 'item'){ const g = selItem(); return g && g.kind === 'cap' ? CAPI : (P.mode === 'photo' ? ITEM.filter(x => x[0] !== 'time') : ITEM); } if(sel.k === 'sfx') return SFXI; return MUSI; }
   // نفس حلقات الواجهة: لون ونسبة لكل أداة
-  const RING = {crop:['#4A7983', .75], adj:['#BD3F16', .82], lut:['#E99320', .7], motion:['#7DA7A6', .64], caps:['#E99320', .48], tr:['#4A7983', .7], sfx:['#BD3F16', .36], fx:['#7DA7A6', .55], music:['#E99320', .6], ratio:['#4A7983', .4], add:['#7DA7A6', .9]},
+  const RING = {crop:['#4A7983', .75], adj:['#BD3F16', .82], lut:['#E99320', .7], motion:['#7DA7A6', .64], caps:['#E99320', .48], tr:['#4A7983', .7], sfx:['#BD3F16', .36], fx:['#7DA7A6', .55], music:['#E99320', .6], ratio:['#4A7983', .4], add:['#7DA7A6', .9], bg:['#BD3F16', .5]},
     RING_X = [['#BD3F16', .6], ['#7DA7A6', .5], ['#E99320', .7], ['#4A7983', .45]];
   function tool(){ const L = toolList(); tools.innerHTML = L.map(([k, i, n], j) => { const [c, pp] = RING[k] || RING_X[j % RING_X.length]; return `<button data-t="${k}" class="${k === cur ? 'on' : ''}"><i class="rg" style="--c:${c};--p:${pp}">${ic(i)}</i><span>${n}</span></button>`; }).join('');
     if(cur && !L.some(x => x[0] === cur) && !['addm', 'mvol', 'sfxpick', 'motion'].includes(cur)) view(''); else if(cur) view(cur); }
   tools.onclick = e => { const b = e.target.closest('[data-t]'); if(!b) return; const k = b.dataset.t, c = selClip();
     if(k === 'add' || k === 'swap') return $('#fMedia').click();
+    if(!P.clips.length && k !== 'bg'){ say('أضف فيديو أو صورة أو خلفية أول'); return; }
     if(k === 'music') return $('#fMusic').click();
     if(k === 'done'){ sel = null; view(''); renderTL(); dirtyF = true; return tool(); }
     if(sel && sel.k === 'clip'){
@@ -515,12 +520,13 @@ export function createEditor(root, opts){
   const cats = () => { const s = new Map([['سيارتي', []]]); Object.entries(G.TYPES).forEach(([k, d]) => { if(!LIB.has(k) || HIDE_T.has(k)) return; if(P.mode === 'photo' && (d.full || d.cat === 'انتقالات')) return; if(!s.has(d.cat)) s.set(d.cat, []); s.get(d.cat).push(k); }); if(!s.get('سيارتي').length) s.delete('سيارتي'); return s; };
   imgReady.then(() => { if(P && P.clips && P.clips.length) render(); });
   function view(k){ cur = k; root.classList.toggle('pnl', !!k && !['time', 'sfx', 'sfxpick', 'svol', 'mvol', 'caps'].includes(k)); tools.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === k)); if(!k){ panel.hidden = true; layout(); return; }
-    const c = target(); if(!c) return; let h = '';
+    const c = target(); if(!c && k !== 'bg') return; let h = '';
     if(k === 'adj') h = scope() + colorPanel(c);
     else if(k === 'crop'){ const X = xfOf(c), d = XF.find(a => a[0] === xfK), lab = v => xfK === 'z' ? (100 + v) + '%' : xfK === 'r' ? v + '°' : v;
       h = scope() + `<div class="ed-chips">${XF.map(([n, l]) => `<button data-xf="${n}" class="${n === xfK ? 'on' : ''}${X[n] ? ' set' : ''}">${l}</button>`).join('')}<button data-rst="xf" class="rst">تصفير</button></div>` + slider(X[xfK], d[2], d[3], lab(X[xfK])); }
     else if(k === 'fx') h = scope() + `<div class="ed-chips">${FX.map(([n, l]) => `<button data-fx="${n}" class="${n === fxK ? 'on' : ''}${c.fx[n] ? ' set' : ''}">${l}</button>`).join('')}<button data-rst="fx" class="rst">بدون</button></div>` + slider(c.fx[fxK], 0, 100, c.fx[fxK]);
     else if(k === 'lut') h = scope() + lutPanel(c);
+    else if(k === 'bg') h = `<div class="ed-scope">${P.clips.length ? 'تنضاف بعد المقطع اللي عليه الخط الأبيض' : 'اختار خلفية وتبدأ عليها المشروع'}</div><div class="ed-grid bgs">${BGS.map(([k2, n]) => `<button data-bg="${k2}" class="${lastBg && lastBg.k === k2 && P.clips.some(x => x.s === lastBg.s) ? 'on' : ''}"><canvas data-bgth="${k2}" width="216" height="384"></canvas><span>${n}</span></button>`).join('')}</div>`;
     else if(k === 'tr') h = `<div class="ed-scope">${selClip() ? (sel.i > 0 ? 'الانتقال قبل هالمقطع' : 'أول مقطع ما قبله انتقال. اختار مقطع ثاني') : P.clips.length > 1 ? 'على كل القصات بين المقاطع' : 'أضف مقطع ثاني عشان تحط انتقال'}</div><div class="ed-chips">${TRS.map(([n, l]) => `<button data-tr="${n}" class="${(selClip() ? c.tr : (P.clips[1] || c).tr) === n ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     else if(k === 'speed') h = `<div class="ed-chips">${SPEEDS.map(s => `<button data-sp="${s}" class="${c.sp === s ? 'on' : ''}">${s}x</button>`).join('')}</div>`;
     else if(k === 'vol') h = `<div class="ed-chips"><button data-mute class="${c.vol === 0 ? 'on' : ''}">كتم الصوت</button></div>` + slider(Math.round(c.vol * 100), 0, 200, Math.round(c.vol * 100) + '%', 'vol');
@@ -544,6 +550,7 @@ export function createEditor(root, opts){
     const same = panel.dataset.v === k && !panel.hidden, sc = [];
     if(same){ sc.push(['', panel.scrollTop, 0, 0]); panel.querySelectorAll('*').forEach((el, i) => { if(el.scrollLeft || el.scrollTop) sc.push([el.className + '|' + i + '|' + el.childElementCount, el.scrollTop, el.scrollLeft]); }); }
     panel.innerHTML = h; panel.dataset.v = k; panel.hidden = false; layout();
+    panel.querySelectorAll('canvas[data-bgth]').forEach(cv2 => BGS.find(x => x[0] === cv2.dataset.bgth)[2](cv2.getContext('2d'), cv2.width, cv2.height));
     if(same){ panel.scrollTop = sc[0][1]; const all = panel.querySelectorAll('*'); sc.slice(1).forEach(([key, t, l]) => { const i = +key.split('|')[1], el = all[i]; if(el && el.className + '|' + i + '|' + el.childElementCount === key){ el.scrollTop = t; el.scrollLeft = l; } }); } if(k === 'lut') lutThumbs(); if(k === 'motion') gfxThumbs(); }
 
   // معاينة كل قالب موشن: يترسم فوق اللقطة الحالية بنص مدته، عشان تشوفه قبل لا تختاره
@@ -659,6 +666,7 @@ export function createEditor(root, opts){
     else if(cur === 'lut'){ setVal(c => c.lk = v / 100); o.textContent = v + '%'; }
     else if(key === 'vol'){ setVal(c => c.vol = v / 100); o.textContent = v + '%'; const c = P.clips[ci], s = SRC[c.s]; if(s.node) s.node.gain.value = c.vol; renderTL(); } });
   panel.addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; const d = b.dataset, c = target();
+    if(d.bg) return pickBg(d.bg);
     if(d.xf){ xfK = d.xf; return view('crop'); } if(d.adj){ adjK = d.adj; return view('adj'); } if(d.fx){ fxK = d.fx; const on = !!c.fx[fxK], def = FX.find(f => f[0] === fxK)[2]; setVal(x => x.fx[fxK] = on ? 0 : def); return view('fx'); } // ضغطة تختار، وضغطة ثانية تلغي
     if(d.ctab){ colTab = d.ctab; return view('adj'); } if(d.hsli){ hslI = +d.hsli; return view('adj'); }
     if('crst' in d){ setVal(x => { const t = CTABS.find(q => q[0] === colTab); if(t[2]) t[2].forEach(k => x.g[k] = 0); else if(colTab === 'wheels') x.cw = zeroW(); else x.hsl = zeroH(); }); commit(); return view('adj'); }
@@ -727,10 +735,20 @@ export function createEditor(root, opts){
     const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', .94)); cv.width = glc.width = ow; cv.height = glc.height = oh; exporting = false; dirtyF = true;
     if(!blob){ say('ما قدرت أصدّر الصورة'); return; } done(sheet(''), blob, 'laqta-' + Date.now().toString(36) + '.jpg', `${W}×${H} · ${(blob.size / 1048576).toFixed(1)} ميقا`, false); }
 
+  // ---------- خلفيات جاهزة: تنرسم بمقاس المشروع وتنضاف كصورة (٥ ثواني) ----------
+  let lastBg = null;
+  async function pickBg(k){ pause();
+    if(lastBg && lastBg.k === k && P.clips.some(x => x.s === lastBg.s)){ P.clips = P.clips.filter(x => x.s !== lastBg.s); lastBg = null; commit(); layout(); renderTL(); seek(Math.min(t, Math.max(0, total() - .01))); dirtyF = true; say('انشال'); return view('bg'); }
+    const r = P.clips.length ? outRatio() : 9 / 16, W = r >= 1 ? 1920 : Math.round(1920 * r), H = r >= 1 ? Math.round(1920 / r) : 1920, cv2 = document.createElement('canvas'); cv2.width = W; cv2.height = H;
+    BGS.find(x => x[0] === k)[2](cv2.getContext('2d'), W, H); const blob = await new Promise(res => cv2.toBlob(res, 'image/png'));
+    imgDur = 5; const added = await addFiles([new File([blob], 'bg-' + k + '.png', {type:'image/png'})]); imgDur = 3;
+    if(added && added.length) lastBg = {k, s:added[0].s}; view('bg'); }
+  root.querySelector('.ed-empty').onclick = e => { const b = e.target.closest('[data-e]'); if(!b) return; if(b.dataset.e === 'add') $('#fMedia').click(); else tools.querySelector('[data-t="bg"]')?.click(); };
+
   // ---------- فتح وإغلاق ----------
   function wipe(){ pause(); show(null); Object.values(SRC).forEach(s => { if(s.kind === 'vid'){ s.el.removeAttribute('src'); s.el.load(); s.el.remove(); } URL.revokeObjectURL(s.url); delete SRC[s.id]; });
     Object.assign(P, {clips:[], items:[], sfx:[], ratio:'orig', fit:'cover', music:null}); sel = null; t = 0; hist.length = 0; last = ''; $('[data-a="undo"]').disabled = true; panel.hidden = true; cur = ''; texSrc = null; }
   async function open(mode, files){ wipe(); P.mode = mode; root.dataset.mode = mode; $('.ed-title').textContent = mode === 'photo' ? 'تعديل صورة' : 'مونتاج'; root.hidden = false;
-    const ok = await addFiles(files); if(ok === false || !P.clips.length){ root.hidden = true; return false; } layout(); tool(); renderTL(); loadFont('Tajawal'); return true; }
+    if(files && files.length){ const ok = await addFiles(files); if(ok === false || !P.clips.length){ root.hidden = true; return false; } } layout(); tool(); renderTL(); loadFont('Tajawal'); return true; }
   return {open, close(){ pause(); root.hidden = true; }, hasWork:() => P.clips.length > 0};
 }

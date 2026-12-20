@@ -524,19 +524,18 @@ export function createEditor(root, opts){
   const nameOfCv = k => { const x = CVI.find(p => p.k === k); return x ? x.n : k; };
   function lutPanel(c){ const cat = LCATS.find(x => x[0] === lutCat) || LCATS[3]; let h = `<div class="ed-chips">${LCATS.map(([k, n]) => `<button data-lc="${k}" class="${k === lutCat ? 'on' : ''}">${n}</button>`).join('')}</div>`;
     const item = (key, name, extra = '') => `<button class="ed-lt${c.lut === key ? ' on' : ''}" data-lut="${key}"><canvas data-th="${key}" width="64" height="80"></canvas><span>${esc(name)}</span>${extra}</button>`;
-    let note = CAT_NOTE[lutCat] || '';
+    let note = '';
     if(lutCat === 'mine') h += `<div class="ed-luts"><button class="ed-lt imp" data-imp>${ic('up')}<span>رفع .cube</span></button>${CUBES.map(x => `<button class="ed-lt${c.lut === 'cube:' + x.id ? ' on' : ''}" data-lut="cube:${x.id}"><i class="cb">${x.n}³</i><span>${esc(x.name)}</span></button>`).join('')}</div>`, note = 'ارفع ملفات .cube من عندك (مثل لوتات DJI أو سوني الرسمية) وتنحفظ للمرة الجاية.';
     else if(lutCat === 'conv'){ const cos = [...new Set(CVI.map(p => p.co))]; if(!cos.includes(convCo)) convCo = cos[0] || '';
       h += `<div class="ed-chips sm">${cos.map(co => `<button data-co="${co}" class="${co === convCo ? 'on' : ''}">${co}</button>`).join('')}</div><div class="ed-luts">${item('none', 'الأصل')}${CVI.filter(p => p.co === convCo).map(p => item('cv:' + p.k, p.n)).join('')}</div>`;
-      const sel2 = CVI.find(p => 'cv:' + p.k === c.lut); if(sel2) note = sel2.n + ': ' + sel2.note; CVI.filter(p => p.co === convCo).forEach(p => loadCv(p.k)); }
+      CVI.filter(p => p.co === convCo).forEach(p => loadCv(p.k)); }
     else { const looks = Object.keys(LOOKS).filter(x => x !== 'none' && (lutG === 'all' || LOOKS[x][1] === lutG));
       const groups = `<div class="ed-chips sm">${GROUPS.map(([g, n]) => `<button data-lg="${g}" class="${g === lutG ? 'on' : ''}">${n}</button>`).join('')}</div>`;
       if(!cat[2]) h += groups + `<div class="ed-luts">${item('none', 'الأصل')}${looks.map(x => item(x, LOOKS[x][0])).join('')}</div>`;
       else { const bases = cat[2].filter(b => !CVI.length || CVI.some(p => p.k === b)), base = bases.includes(lutBase[lutCat]) ? lutBase[lutCat] : bases[0]; lutBase[lutCat] = base; loadCv(base);
         if(bases.length > 1) h += `<div class="ed-chips sm">${bases.map(b => `<button data-lb="${b}" class="${b === base ? 'on' : ''}">${esc(nameOfCv(b))}</button>`).join('')}</div>`;
         h += groups + `<div class="ed-luts">${item('none', 'الأصل (Log)')}${item('cv:' + base, 'Rec.709 أساسي')}${looks.map(x => item('mx:' + base + ':' + x, LOOKS[x][0])).join('')}</div>`; } }
-    // ملاحظة الستايل تطلع بس إذا المختار من هالقسم
-    const lk = c.lut.startsWith('mx:') ? c.lut.split(':')[2] : c.lut, inCat = cat[2] ? c.lut.startsWith('mx:' + lutBase[lutCat] + ':') : lutCat === 'iphone' && !!LOOKS[c.lut]; if(inCat && NOTES[lk]) note = NOTES[lk];
+    // بدون شرح تحت كل LUT (طلب المستخدم)، بس تعليمة الرفع في «ملفاتي»
     return h + (note ? `<p class="ed-note">${note}</p>` : '') + (c.lut !== 'none' ? slider(Math.round(c.lk * 100), 0, 100, Math.round(c.lk * 100) + '%') : ''); }
   function applyTable(d, T, n){ const q = (n - 1) / 255; for(let i = 0; i < d.length; i += 4){ let fr = d[i] * q, fg = d[i + 1] * q, fb = d[i + 2] * q, ir = Math.min(n - 2, fr | 0), ig = Math.min(n - 2, fg | 0), ib = Math.min(n - 2, fb | 0); fr -= ir; fg -= ig; fb -= ib; let r = 0, g = 0, b = 0;
       for(let z = 0; z < 2; z++) for(let y = 0; y < 2; y++) for(let x = 0; x < 2; x++){ const w = (x ? fr : 1 - fr) * (y ? fg : 1 - fg) * (z ? fb : 1 - fb), j = (((ib + z) * n + ig + y) * n + ir + x) * 3; r += T[j] * w; g += T[j + 1] * w; b += T[j + 2] * w; } d[i] = r; d[i + 1] = g; d[i + 2] = b; } }

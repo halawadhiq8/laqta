@@ -62,7 +62,7 @@ const I = {
   clock:'<path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 7v5l3 3"/>',
   move:'<path d="M16 4l4 0l0 4"/><path d="M14 10l6 -6"/><path d="M8 20l-4 0l0 -4"/><path d="M4 20l6 -6"/><path d="M16 20l4 0l0 -4"/><path d="M14 14l6 6"/><path d="M8 4l-4 0l0 4"/><path d="M4 4l6 6"/>',
   swap:'<path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/>',
-  x:'<path d="M18 6l-12 12"/><path d="M6 6l12 12"/>', arrow:'<path d="M5 12l14 0"/><path d="M5 12l6 6"/><path d="M5 12l6 -6"/>'};
+  x:'<path d="M18 6l-12 12"/><path d="M6 6l12 12"/>', full:'<path d="M4 8v-2a2 2 0 0 1 2 -2h2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M16 20h2a2 2 0 0 0 2 -2v-2"/>', shrink:'<path d="M15 19v-2a2 2 0 0 1 2 -2h2"/><path d="M15 5v2a2 2 0 0 0 2 2h2"/><path d="M5 15h2a2 2 0 0 1 2 2v2"/><path d="M5 9h2a2 2 0 0 0 2 -2v-2"/>', arrow:'<path d="M5 12l14 0"/><path d="M5 12l6 6"/><path d="M5 12l6 -6"/>'};
 export const ic = k => '<svg viewBox="0 0 24 24">' + (I[k] || '') + '</svg>';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const esc = s => noEmo(String(s ?? '')).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
@@ -163,14 +163,14 @@ void main(){
 export function createEditor(root, opts){
   const $ = s => root.querySelector(s), $$ = s => [...root.querySelectorAll(s)];
   root.innerHTML = `
-    <div class="ed-top"><button data-a="exit" aria-label="رجوع">${ic('back')}</button><button data-a="undo" aria-label="تراجع" disabled>${ic('undo')}</button><b class="ed-title"></b><span class="sp"></span><button data-a="save" class="sv">${ic('dl')}<span>تصدير</span></button></div>
+    <div class="ed-top"><button data-a="exit" aria-label="إغلاق">${ic('x')}</button><b class="ed-title"></b><span class="sp"></span><button data-a="save" class="sv">${ic('dl')}<span>تصدير</span></button></div>
     <div class="ed-stage"><div class="ed-under"></div><canvas id="cv"></canvas><span class="ed-hint" hidden></span></div>
-    <div class="ed-bar" dir="ltr"><span class="tm">00:00.0</span><button class="pl" aria-label="تشغيل">${ic('play')}</button><span class="du">00:00.0</span></div>
-    <div class="ed-tlw"><div class="ed-tl" dir="ltr"><div class="ed-track"></div><div class="ed-lane" data-lane="v"></div><div class="ed-lane" data-lane="a"></div></div><i class="ed-head"></i></div>
+    <div class="ed-bar" dir="ltr"><div class="eb-l"><button data-a="undo" class="ic" aria-label="تراجع" disabled>${ic('undo')}</button></div><button class="pl" aria-label="تشغيل">${ic('play')}</button><div class="eb-r"><span class="eb-t"><b class="tm">00:00.0</b> / <span class="du">00:00.0</span></span><button data-a="full" class="ic" aria-label="ملء الشاشة">${ic('full')}</button></div></div>
+    <div class="ed-tlw"><div class="ed-tl" dir="ltr"><div class="ed-ruler"></div><div class="ed-track"></div><div class="ed-lane" data-lane="v"></div><div class="ed-lane" data-lane="a"></div></div><i class="ed-head"></i></div>
     <div class="ed-panel" hidden></div>
     <div class="ed-tools"></div>
     <input type="file" id="fMedia" accept="video/*,image/*" multiple hidden><input type="file" id="fCube" accept=".cube,.CUBE" hidden><input type="file" id="fMusic" accept="audio/*,video/*" hidden>`;
-  const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('.ed-stage'), tl = $('.ed-tl'), track = $('.ed-track'), laneV = $('[data-lane="v"]'), laneA = $('[data-lane="a"]'), panel = $('.ed-panel'), tools = $('.ed-tools'), hint = $('.ed-hint'), under = $('.ed-under');
+  const ruler = $('.ed-ruler'), cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('.ed-stage'), tl = $('.ed-tl'), track = $('.ed-track'), laneV = $('[data-lane="v"]'), laneA = $('[data-lane="a"]'), panel = $('.ed-panel'), tools = $('.ed-tools'), hint = $('.ed-hint'), under = $('.ed-under');
 
   // ---------- WebGL2 (كانفس مخفي، ونرسمه على الكانفس الظاهر) ----------
   const glc = document.createElement('canvas'); glc.className = 'ed-glc';
@@ -241,7 +241,7 @@ export function createEditor(root, opts){
     const v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.crossOrigin = 'anonymous'; v.src = url; v.className = 'ed-src'; under.append(v);
     const done = ok => { if(!ok){ v.remove(); URL.revokeObjectURL(url); return res(null); } SRC[id] = {id, kind:'vid', url, el:v, dur:v.duration, w:v.videoWidth, h:v.videoHeight, th:[], name:file.name, nf:true}; const so = SRC[id]; v.addEventListener('seeked', () => { so.nf = true; dirtyF = true; }); v.addEventListener('loadeddata', () => { so.nf = true; dirtyF = true; }); hookAudio(SRC[id]); res(SRC[id]); };
     v.onloadedmetadata = () => { if(!isFinite(v.duration) || !v.videoWidth) return done(false); done(true); }; v.onerror = () => done(false); setTimeout(() => !SRC[id] && done(false), 20000); }); }
-  function thumbImg(s){ const h = 48, w = Math.round(h * clamp(s.w / s.h, .5, 2)), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(s.el, 0, 0, w, h); s.th = [{t:0, c}]; }
+  function thumbImg(s){ const h = 112, w = Math.round(h * clamp(s.w / s.h, .5, 2)), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(s.el, 0, 0, w, h); s.th = [{t:0, c}]; }
   // الصور المصغرة للتايملاين: تنسوى بالخلفية وحدة وحدة بعد ما يرتاح التطبيق، وتوقف وقت التشغيل والتصدير عشان ما يعلق
   const thQ = []; let thBusy = false;
   const idle = ms => new Promise(r => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(r, {timeout:1500}) : r()), ms));
@@ -250,7 +250,7 @@ export function createEditor(root, opts){
     while(thQ.length){ const s = thQ.shift(); if(SRC[s.id] === s) await thMake(s); }
     thBusy = false; }
   async function thMake(s){ const n = clamp(Math.ceil(s.dur / 4), 1, 12), v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'metadata'; v.src = s.url; v.className = 'ed-src'; document.body.append(v);
-    await new Promise(r => { v.onloadeddata = r; v.onerror = r; setTimeout(r, 6000); }); const h = 48, w = Math.round(h * clamp(s.w / s.h, .5, 2));
+    await new Promise(r => { v.onloadeddata = r; v.onerror = r; setTimeout(r, 6000); }); const h = 112, w = Math.round(h * clamp(s.w / s.h, .5, 2));
     for(let i = 0; i < n; i++){ while(playing || exporting) await new Promise(r => setTimeout(r, 400));
       const tt = Math.min(s.dur - .05, (i + .5) * s.dur / n); await new Promise(r => { const f = () => { v.removeEventListener('seeked', f); r(); }; v.addEventListener('seeked', f); if(v.fastSeek) v.fastSeek(tt); else v.currentTime = tt; setTimeout(r, 1200); });
       const c = document.createElement('canvas'); c.width = w; c.height = h; try{ c.getContext('2d').drawImage(v, 0, 0, w, h); }catch(e){} s.th.push({t:tt, c}); s.th.sort((a, b) => a.t - b.t);
@@ -393,17 +393,24 @@ export function createEditor(root, opts){
   function renderTL(){ if(P.mode === 'photo') return; const st = starts(), half = tl.clientWidth / 2, T0 = total(); [track, laneV, laneA].forEach(e => e.style.padding = `0 ${half}px`); laneV.style.width = laneA.style.width = (T0 * pps + half * 2) + 'px';
     const sc = selClip();
     track.innerHTML = P.clips.map((c, i) => `<div class="ed-clip${c === sc ? ' on' : ''}${SRC[c.s].kind === 'img' ? ' im' : ''}" data-i="${i}" style="width:${Math.max(8, dur(c) * pps)}px">${c.tr !== 'none' && i ? `<em class="trm">${ic('tr')}</em>` : ''}<canvas></canvas><span>${c.sp !== 1 ? c.sp + 'x · ' : ''}${fmt(dur(c)).replace(/^00:/, '')}${c.vol === 0 ? ' · صامت' : ''}</span>${c === sc ? '<b class="hl"></b><b class="hr"></b>' : ''}</div>`).join('');
-    track.querySelectorAll('.ed-clip').forEach(el => { const c = P.clips[+el.dataset.i], s = SRC[c.s], cvs = el.querySelector('canvas'), W = Math.max(8, Math.round(dur(c) * pps)), H = 48; cvs.width = W; cvs.height = H;
-      const g = cvs.getContext('2d'); g.fillStyle = '#222'; g.fillRect(0, 0, W, H); if(!s.th.length) return; const tw = s.th[0].c.width;
-      for(let x = 0; x < W; x += tw){ const tt = c.in + (x + tw / 2) / pps * c.sp; let best = s.th[0]; for(const th of s.th) if(Math.abs(th.t - tt) < Math.abs(best.t - tt)) best = th; g.drawImage(best.c, x, 0); } });
+    track.querySelectorAll('.ed-clip').forEach(el => { const c = P.clips[+el.dataset.i], s = SRC[c.s], cvs = el.querySelector('canvas'), W = Math.max(8, Math.round(dur(c) * pps)), H = 112; cvs.width = W * 2; cvs.height = H;
+      const g = cvs.getContext('2d'); g.fillStyle = '#222'; g.fillRect(0, 0, W * 2, H); if(!s.th.length) return; const tw = H;
+      for(let x = 0; x < W * 2; x += tw){ const tt = c.in + (x + tw / 2) / 2 / pps * c.sp; let best = s.th[0]; for(const th of s.th) if(Math.abs(th.t - tt) < Math.abs(best.t - tt)) best = th; const cw = best.c.width, ch = best.c.height, m = Math.min(cw, ch); g.drawImage(best.c, (cw - m) / 2, (ch - m) / 2, m, m, x, 0, H, H); } });
     const isSel = (k, id) => sel && sel.k === k && sel.id === id;
     // العناصر اللي تتداخل بالوقت تنزل بصف ثاني
     const ends = [], row = {}; [...P.items].sort((a, b) => (a.kind === 'cap') - (b.kind === 'cap') || a.at - b.at).forEach(g => { let r = ends.findIndex(e => e <= g.at + .01); if(r < 0){ r = ends.length; ends.push(0); } ends[r] = g.at + Math.max(g.dur, 14 / pps); row[g.id] = r; });
-    laneV.style.height = Math.max(1, ends.length) * 25 + 'px';
-    laneV.innerHTML = P.items.map(g => { const d = G.TYPES[g.type], nm = g.kind === 'cap' ? g.text : (d ? d.name : g.type); return `<div class="ed-bar-it ${g.kind === 'cap' ? 'cap' : 'gfx'}${isSel('item', g.id) ? ' on' : ''}" data-k="item" data-id="${g.id}" style="left:${half + g.at * pps}px;top:${row[g.id] * 25}px;width:${Math.max(14, g.dur * pps)}px">${esc(nm)}</div>`; }).join('');
+    laneV.style.height = Math.max(1, ends.length) * 32 + 'px';
+    laneV.innerHTML = P.items.map(g => { const d = G.TYPES[g.type], nm = g.kind === 'cap' ? g.text : (d ? d.name : g.type); return `<div class="ed-bar-it ${g.kind === 'cap' ? 'cap' : 'gfx'}${isSel('item', g.id) ? ' on' : ''}" data-k="item" data-id="${g.id}" style="left:${half + g.at * pps}px;top:${row[g.id] * 32}px;width:${Math.max(14, g.dur * pps)}px">${esc(nm)}</div>`; }).join('');
     laneA.innerHTML = (P.music ? `<div class="ed-bar-it mus${sel && sel.k === 'music' ? ' on' : ''}" data-k="music" style="left:${half + P.music.at * pps}px;width:${Math.max(14, Math.min(P.music.buf.duration, T0 - P.music.at) * pps)}px">${ic('music')} ${esc(P.music.name)}</div>` : '')
       + P.sfx.map(x => `<div class="ed-bar-it sfx${isSel('sfx', x.id) ? ' on' : ''}" data-k="sfx" data-id="${x.id}" style="left:${half + x.at * pps}px">${esc(SFXN[x.name] || x.name)}</div>`).join('');
+    const step = pps >= 40 ? 1 : pps >= 18 ? 2 : 5; let rh = '';
+    for(let s0 = 0; s0 <= T0 + .001; s0 += step){ const lab = (s0 / step) % 2 === 0; rh += `<i class="${lab ? 'lb' : ''}" style="left:${half + s0 * pps}px">${lab ? '<b>' + String(s0 / 60 | 0).padStart(2, '0') + ':' + String(Math.round(s0 % 60)).padStart(2, '0') + '</b>' : ''}</i>`; }
+    ruler.style.width = (T0 * pps + half * 2) + 'px'; ruler.innerHTML = rh;
+    const addW = Math.max(150, Math.min(T0 * pps, 260));
+    if(!P.items.length){ laneV.style.height = ''; laneV.innerHTML = `<button class="ed-add" data-go="motion" style="left:${half}px;width:${addW}px">${ic('plus')}<span>إضافة نص أو موشن</span></button>`; }
+    if(!P.music && !P.sfx.length) laneA.innerHTML = `<button class="ed-add" data-go="sfx" style="left:${half}px;width:${addW}px">${ic('plus')}<span>إضافة صوت</span></button>`;
     $('.du').textContent = fmt(T0); syncUI(); }
+  tl.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if(!b) return; const t0 = tools.querySelector(`[data-t="${b.dataset.go}"]`); if(t0 && !t0.classList.contains('on')) t0.click(); });
   function syncUI(){ $('.tm').textContent = fmt(t); $('.pl').innerHTML = ic(playing ? 'pause' : 'play'); if(!tlUser && P.mode === 'video'){ tl.scrollLeft = t * pps; tlSet = tl.scrollLeft; } }
   tl.addEventListener('scroll', () => { if(Math.abs(tl.scrollLeft - tlSet) < 1) return; tlUser = true; clearTimeout(tlUT); tlUT = setTimeout(() => tlUser = false, 200); if(playing) pause(); seek(tl.scrollLeft / pps); }, {passive:true});
   $('.pl').onclick = () => playing ? pause() : play();
@@ -635,7 +642,8 @@ export function createEditor(root, opts){
     if('sfadd' in d){ if(!sfxPick) return; const s = {id:uid(), name:sfxPick, at:t, vol:.8}; P.sfx.push(s); commit(); renderTL(); say('انضاف ' + SFXN[sfxPick]); return; } });
 
   // ---------- الشريط اللي فوق ----------
-  $('.ed-top').onclick = e => { const b = e.target.closest('[data-a]'); if(!b) return; const a = b.dataset.a;
+  $('.ed-top').onclick = $('.ed-bar').onclick = e => { const b = e.target.closest('[data-a]'); if(!b) return; const a = b.dataset.a;
+    if(a === 'full'){ const on = root.classList.toggle('fs'); b.innerHTML = ic(on ? 'shrink' : 'full'); return setTimeout(layout, 30); }
     if(a === 'undo') undo(); else if(a === 'exit') opts.onExit && opts.onExit(); else if(a === 'save') P.mode === 'photo' ? exportPhoto() : exportVid(); };
   let sT = 0; function say(m){ clearTimeout(sT); hint.textContent = m; hint.hidden = !m; if(m && m !== 'الأصل') sT = setTimeout(() => hint.hidden = true, 2600); }
 

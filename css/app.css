@@ -94,6 +94,9 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 /* ---------- المحرر ---------- */
 .ed{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;background:radial-gradient(120% 60% at 100% 0%,rgba(74,121,131,.22),transparent 60%),radial-gradient(90% 50% at 0% 100%,rgba(189,63,22,.12),transparent 60%),var(--c0);-webkit-user-select:none;user-select:none;overflow:hidden}
 .ed-src{position:fixed;left:-10px;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+.ed-under{position:relative;background:#000;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.ed-under>.ed-src,.ed-under>.ed-glc{position:absolute;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+.ed-under>.live{width:100%!important;height:100%!important;opacity:1!important}
 .ed-nogl{padding:80px 20px;text-align:center;color:var(--mut);line-height:1.9}
 .ed-top{flex:none;height:calc(50px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 10px 0;display:flex;align-items:center;gap:6px}
 .ed-top .sp{flex:1}
@@ -104,7 +107,8 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 .ed-top .sv{width:auto;display:flex;gap:6px;padding:0 6px 0 16px;height:40px;border:0;border-radius:99px;background:linear-gradient(100deg,var(--c6),#f0aa45);color:#1b0d05;font-weight:600;font-size:13px}
 .ed-top .sv svg{width:18px;height:18px;stroke-width:2;order:2;background:rgba(5,12,14,.12);border-radius:50%;padding:6px;width:30px;height:30px}
 .ed-stage{flex:1;min-height:160px;position:relative;display:grid;place-items:center;overflow:hidden}
-.ed-stage canvas{display:block;background:#000;border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.5);-webkit-touch-callout:none;touch-action:none}
+.ed-stage>*{grid-area:1/1}
+.ed-stage>canvas{position:relative;z-index:1;display:block;background:transparent;border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.5);-webkit-touch-callout:none;touch-action:none}
 .ed-hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);max-width:86%;padding:7px 14px;border-radius:99px;background:rgba(5,12,14,.8);border:1px solid var(--line);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .ed-bar{flex:none;height:42px;display:flex;align-items:center;justify-content:center;gap:18px;font:500 12px ui-monospace,Menlo,monospace;color:var(--mut)}
 .ed-bar .tm{color:var(--ink)}

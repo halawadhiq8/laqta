@@ -155,16 +155,16 @@ export function createEditor(root, opts){
   const $ = s => root.querySelector(s), $$ = s => [...root.querySelectorAll(s)];
   root.innerHTML = `
     <div class="ed-top"><button data-a="exit" aria-label="رجوع">${ic('back')}</button><button data-a="undo" aria-label="تراجع" disabled>${ic('undo')}</button><b class="ed-title"></b><span class="sp"></span><button data-a="save" class="sv">${ic('dl')}<span>تصدير</span></button></div>
-    <div class="ed-stage"><canvas id="cv"></canvas><span class="ed-hint" hidden></span></div>
+    <div class="ed-stage"><div class="ed-under"></div><canvas id="cv"></canvas><span class="ed-hint" hidden></span></div>
     <div class="ed-bar" dir="ltr"><span class="tm">00:00.0</span><button class="pl" aria-label="تشغيل">${ic('play')}</button><span class="du">00:00.0</span></div>
     <div class="ed-tlw"><div class="ed-tl" dir="ltr"><div class="ed-track"></div><div class="ed-lane" data-lane="v"></div><div class="ed-lane" data-lane="a"></div></div><i class="ed-head"></i></div>
     <div class="ed-panel" hidden></div>
     <div class="ed-tools"></div>
     <input type="file" id="fMedia" accept="video/*,image/*" multiple hidden><input type="file" id="fCube" accept=".cube,.CUBE" hidden><input type="file" id="fMusic" accept="audio/*,video/*" hidden>`;
-  const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('.ed-stage'), tl = $('.ed-tl'), track = $('.ed-track'), laneV = $('[data-lane="v"]'), laneA = $('[data-lane="a"]'), panel = $('.ed-panel'), tools = $('.ed-tools'), hint = $('.ed-hint');
+  const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('.ed-stage'), tl = $('.ed-tl'), track = $('.ed-track'), laneV = $('[data-lane="v"]'), laneA = $('[data-lane="a"]'), panel = $('.ed-panel'), tools = $('.ed-tools'), hint = $('.ed-hint'), under = $('.ed-under');
 
   // ---------- WebGL2 (كانفس مخفي، ونرسمه على الكانفس الظاهر) ----------
-  const glc = document.createElement('canvas');
+  const glc = document.createElement('canvas'); glc.className = 'ed-glc';
   const gl = glc.getContext('webgl2', {preserveDrawingBuffer:true, premultipliedAlpha:false, antialias:false});
   if(!gl){ root.innerHTML = '<p class="ed-nogl">جهازك ما يدعم محرك الفيديو (WebGL2).<br>حدّث النظام وجرب مرة ثانية.</p>'; return null; }
   const mk = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if(!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
@@ -229,7 +229,7 @@ export function createEditor(root, opts){
   const isVid = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
   function loadSrc(file){ return new Promise(res => { const id = 's' + (++sid), url = URL.createObjectURL(file);
     if(isImg(file)){ const im = new Image(); im.onload = () => { SRC[id] = {id, kind:'img', url, el:im, dur:30, w:im.naturalWidth, h:im.naturalHeight, th:[], name:file.name}; thumbImg(SRC[id]); res(SRC[id]); }; im.onerror = () => { URL.revokeObjectURL(url); res(null); }; im.src = url; return; }
-    const v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.crossOrigin = 'anonymous'; v.src = url; v.className = 'ed-src'; document.body.append(v);
+    const v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.crossOrigin = 'anonymous'; v.src = url; v.className = 'ed-src'; under.append(v);
     const done = ok => { if(!ok){ v.remove(); URL.revokeObjectURL(url); return res(null); } SRC[id] = {id, kind:'vid', url, el:v, dur:v.duration, w:v.videoWidth, h:v.videoHeight, th:[], name:file.name, nf:true}; const so = SRC[id]; v.addEventListener('seeked', () => { so.nf = true; dirtyF = true; }); v.addEventListener('loadeddata', () => { so.nf = true; dirtyF = true; }); hookAudio(SRC[id]); res(SRC[id]); };
     v.onloadedmetadata = () => { if(!isFinite(v.duration) || !v.videoWidth) return done(false); done(true); }; v.onerror = () => done(false); setTimeout(() => !SRC[id] && done(false), 20000); }); }
   function thumbImg(s){ const h = 48, w = Math.round(h * clamp(s.w / s.h, .5, 2)), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(s.el, 0, 0, w, h); s.th = [{t:0, c}]; }
@@ -332,7 +332,15 @@ export function createEditor(root, opts){
   function drawG(c2, g, W, H, time, Uu){ const d = G.TYPES[g.type]; if(!d) return; const gg = Object.assign({}, g, {os:g.at, oe:g.at + g.dur});
     try{ if(d.full){ c2.save(); c2.scale(W / 1080, H / 1920); G.draw(c2, time, gg, 1, 'Tajawal'); c2.restore(); }
       else { gg.x = g.x * W / (1080 * Uu); gg.y = g.y * H / (1920 * Uu); G.draw(c2, time, gg, Uu, 'Tajawal'); } }catch(e){ console.warn('gfx', g.type, e); } }
-  function render(){ if(!P.clips.length) return; drawGL(); ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(glc, 0, 0, cv.width, cv.height); drawOver(ctx, cv.width, cv.height, P.mode === 'photo' ? PHOTO_T : t); }
+  // المقطع اللي ما عليه أي تعديل يطلع بمشغّل الجهاز نفسه: أسرع بوايد ويحافظ على ألوان الفيديو الأصلية (HDR)
+  function plain(c){ const s = SRC[c.s]; if(P.mode === 'photo' || s.kind !== 'vid' || c.lut !== 'none' || c.mv !== 'none') return false;
+    for(const k in c.g) if(c.g[k]) return false; for(const k in c.fx) if(c.fx[k]) return false; return !trAmt()[0]; }
+  let shown = null;
+  function show(el){ if(shown === el) return; if(shown) shown.classList.remove('live'); shown = el; if(el){ el.classList.add('live'); if(el === glc && !glc.parentNode) under.append(glc); } }
+  function render(){ if(!P.clips.length) return; const W = cv.width, H = cv.height, tt = P.mode === 'photo' ? PHOTO_T : t;
+    if(exporting){ show(null); drawGL(); ctx.clearRect(0, 0, W, H); ctx.drawImage(glc, 0, 0, W, H); drawOver(ctx, W, H, tt); return; }
+    const c = P.clips[ci]; if(c && plain(c)){ const el = SRC[c.s].el; el.style.objectFit = P.fit === 'cover' ? 'cover' : 'contain'; show(el); } else { drawGL(); show(glc); }
+    ctx.clearRect(0, 0, W, H); drawOver(ctx, W, H, tt); }
   const anim = () => { const c = P.clips[ci]; if(P.mode === 'photo') return false; return (c && (c.fx.grain || c.fx.leak || c.fx.vhs || c.fx.glitch || c.fx.shake)) || P.items.some(g => t >= g.at && t <= g.at + g.dur); };
   let raf = 0; function loop(now){ raf = requestAnimationFrame(loop); if(root.hidden && !exporting) return; step(now); if(playing || dirtyF || anim()){ dirtyF = false; render(); } if(playing) syncUI(); }
   raf = requestAnimationFrame(loop);
@@ -365,7 +373,7 @@ export function createEditor(root, opts){
   // ---------- الشكل ----------
   let pps = 46; // بكسل لكل ثانية بالتايملاين
   function layout(){ if(!P.clips.length) return; const r = outRatio(), w = Math.min(stage.clientWidth - 16, (stage.clientHeight - 8) * r), h = w / r; if(w < 10) return;
-    cv.style.width = w + 'px'; cv.style.height = h + 'px'; if(!exporting){ const k = Math.min(devicePixelRatio || 1, matchMedia('(pointer:coarse)').matches ? 1.5 : 2), pw = Math.round(w * k), ph = Math.round(h * k); if(cv.width !== pw || cv.height !== ph){ cv.width = pw; cv.height = ph; } if(glc.width !== pw || glc.height !== ph){ glc.width = pw; glc.height = ph; } } dirtyF = true; }
+    cv.style.width = under.style.width = w + 'px'; cv.style.height = under.style.height = h + 'px'; if(!exporting){ const k = Math.min(devicePixelRatio || 1, matchMedia('(pointer:coarse)').matches ? 1.5 : 2), pw = Math.round(w * k), ph = Math.round(h * k); if(cv.width !== pw || cv.height !== ph){ cv.width = pw; cv.height = ph; } if(glc.width !== pw || glc.height !== ph){ glc.width = pw; glc.height = ph; } } dirtyF = true; }
   new ResizeObserver(layout).observe(stage); addEventListener('resize', layout);
 
   // ---------- التايملاين ----------
@@ -648,7 +656,7 @@ export function createEditor(root, opts){
     if(!blob){ say('ما قدرت أصدّر الصورة'); return; } done(sheet(''), blob, 'laqta-' + Date.now().toString(36) + '.jpg', `${W}×${H} · ${(blob.size / 1048576).toFixed(1)} ميقا`, false); }
 
   // ---------- فتح وإغلاق ----------
-  function wipe(){ pause(); Object.values(SRC).forEach(s => { if(s.kind === 'vid'){ s.el.removeAttribute('src'); s.el.load(); s.el.remove(); } URL.revokeObjectURL(s.url); delete SRC[s.id]; });
+  function wipe(){ pause(); show(null); Object.values(SRC).forEach(s => { if(s.kind === 'vid'){ s.el.removeAttribute('src'); s.el.load(); s.el.remove(); } URL.revokeObjectURL(s.url); delete SRC[s.id]; });
     Object.assign(P, {clips:[], items:[], sfx:[], ratio:'orig', fit:'cover', music:null}); sel = null; t = 0; hist.length = 0; last = ''; $('[data-a="undo"]').disabled = true; panel.hidden = true; cur = ''; texSrc = null; }
   async function open(mode, files){ wipe(); P.mode = mode; root.dataset.mode = mode; $('.ed-title').textContent = mode === 'photo' ? 'تعديل صورة' : 'مونتاج'; root.hidden = false;
     const ok = await addFiles(files); if(ok === false || !P.clips.length){ root.hidden = true; return false; } layout(); tool(); renderTL(); loadFont('Tajawal'); return true; }

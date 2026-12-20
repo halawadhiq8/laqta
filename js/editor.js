@@ -230,14 +230,23 @@ export function createEditor(root, opts){
   function loadSrc(file){ return new Promise(res => { const id = 's' + (++sid), url = URL.createObjectURL(file);
     if(isImg(file)){ const im = new Image(); im.onload = () => { SRC[id] = {id, kind:'img', url, el:im, dur:30, w:im.naturalWidth, h:im.naturalHeight, th:[], name:file.name}; thumbImg(SRC[id]); res(SRC[id]); }; im.onerror = () => { URL.revokeObjectURL(url); res(null); }; im.src = url; return; }
     const v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.crossOrigin = 'anonymous'; v.src = url; v.className = 'ed-src'; document.body.append(v);
-    const done = ok => { if(!ok){ v.remove(); URL.revokeObjectURL(url); return res(null); } SRC[id] = {id, kind:'vid', url, el:v, dur:v.duration, w:v.videoWidth, h:v.videoHeight, th:[], name:file.name}; v.addEventListener('seeked', () => dirtyF = true); hookAudio(SRC[id]); res(SRC[id]); };
+    const done = ok => { if(!ok){ v.remove(); URL.revokeObjectURL(url); return res(null); } SRC[id] = {id, kind:'vid', url, el:v, dur:v.duration, w:v.videoWidth, h:v.videoHeight, th:[], name:file.name, nf:true}; const so = SRC[id]; v.addEventListener('seeked', () => { so.nf = true; dirtyF = true; }); v.addEventListener('loadeddata', () => { so.nf = true; dirtyF = true; }); hookAudio(SRC[id]); res(SRC[id]); };
     v.onloadedmetadata = () => { if(!isFinite(v.duration) || !v.videoWidth) return done(false); done(true); }; v.onerror = () => done(false); setTimeout(() => !SRC[id] && done(false), 20000); }); }
   function thumbImg(s){ const h = 48, w = Math.round(h * clamp(s.w / s.h, .5, 2)), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(s.el, 0, 0, w, h); s.th = [{t:0, c}]; }
-  async function thumbs(s){ if(s.kind === 'img') return; const n = clamp(Math.ceil(s.dur / 1.5), 1, 40), v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = s.url; v.className = 'ed-src'; document.body.append(v);
-    await new Promise(r => { v.onloadeddata = r; v.onerror = r; setTimeout(r, 8000); }); const h = 48, w = Math.round(h * clamp(s.w / s.h, .5, 2));
-    for(let i = 0; i < n; i++){ const tt = Math.min(s.dur - .05, (i + .5) * s.dur / n); await new Promise(r => { const f = () => { v.removeEventListener('seeked', f); r(); }; v.addEventListener('seeked', f); v.currentTime = tt; setTimeout(r, 1500); });
-      const c = document.createElement('canvas'); c.width = w; c.height = h; try{ c.getContext('2d').drawImage(v, 0, 0, w, h); }catch(e){} s.th.push({t:tt, c}); if(i % 4 === 3) renderTL(); }
-    v.remove(); renderTL(); }
+  // الصور المصغرة للتايملاين: تنسوى بالخلفية وحدة وحدة بعد ما يرتاح التطبيق، وتوقف وقت التشغيل والتصدير عشان ما يعلق
+  const thQ = []; let thBusy = false;
+  const idle = ms => new Promise(r => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(r, {timeout:1500}) : r()), ms));
+  function thumbs(s){ if(s.kind === 'img') return; thQ.push(s); if(!thBusy) thRun(); }
+  async function thRun(){ thBusy = true; await idle(900);
+    while(thQ.length){ const s = thQ.shift(); if(SRC[s.id] === s) await thMake(s); }
+    thBusy = false; }
+  async function thMake(s){ const n = clamp(Math.ceil(s.dur / 4), 1, 12), v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'metadata'; v.src = s.url; v.className = 'ed-src'; document.body.append(v);
+    await new Promise(r => { v.onloadeddata = r; v.onerror = r; setTimeout(r, 6000); }); const h = 48, w = Math.round(h * clamp(s.w / s.h, .5, 2));
+    for(let i = 0; i < n; i++){ while(playing || exporting) await new Promise(r => setTimeout(r, 400));
+      const tt = Math.min(s.dur - .05, (i + .5) * s.dur / n); await new Promise(r => { const f = () => { v.removeEventListener('seeked', f); r(); }; v.addEventListener('seeked', f); if(v.fastSeek) v.fastSeek(tt); else v.currentTime = tt; setTimeout(r, 1200); });
+      const c = document.createElement('canvas'); c.width = w; c.height = h; try{ c.getContext('2d').drawImage(v, 0, 0, w, h); }catch(e){} s.th.push({t:tt, c}); s.th.sort((a, b) => a.t - b.t);
+      if(i === 0 || i === n - 1) renderTL(); await idle(30); }
+    v.removeAttribute('src'); v.load(); v.remove(); }
   async function addFiles(files, replace){ let list = [...files].filter(f => P.mode === 'photo' ? isImg(f) : isImg(f) || isVid(f)); if(!list.length){ say('اختار ' + (P.mode === 'photo' ? 'صورة' : 'فيديو أو صورة')); return; }
     say('لحظة… أجهز الملفات'); pause();
     if(P.mode === 'photo'){ list = list.slice(0, 1); if(P.clips.length){ const old = P.clips[0]; const s = await loadSrc(list[0]); if(!s) return say('ما قدرت أفتح الصورة'); const n = newClip(s.id, 0, 10); Object.assign(n, {g:old.g, fx:old.fx, lut:old.lut, lk:old.lk, mv:'none'}); P.clips = [n]; commit(); layout(); seek(PHOTO_T); return say(''); } }
@@ -302,7 +311,7 @@ export function createEditor(root, opts){
     case 'up': return [.12, 0, .05 - .1 * e]; case 'down': return [.12, 0, -.05 + .1 * e]; default: return [0, 0, 0]; } }
   function drawGL(){ const c = P.clips[ci], s = SRC[c.s], el = s.el; gl.viewport(0, 0, glc.width, glc.height);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, vtex);
-    if(s.kind === 'vid'){ if(el.readyState >= 2){ try{ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); }catch(e){} } texSrc = null; }
+    if(s.kind === 'vid'){ if(el.readyState >= 2 && (s.nf || el.currentTime !== s.lt || texSrc !== el || exporting)){ try{ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); s.nf = false; s.lt = el.currentTime; texSrc = el; }catch(e){} } }
     else if(texSrc !== el){ try{ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); texSrc = el; }catch(e){} }
     const R = glc.width / glc.height, vw = s.kind === 'vid' ? el.videoWidth || s.w : s.w, vh = s.kind === 'vid' ? el.videoHeight || s.h : s.h, va = vw / vh; let sx = 1, sy = 1; const cover = P.fit === 'cover';
     if(va > R){ if(cover) sx = R / va; else sy = va / R; } else { if(cover) sy = va / R; else sx = R / va; }
@@ -356,7 +365,7 @@ export function createEditor(root, opts){
   // ---------- الشكل ----------
   let pps = 46; // بكسل لكل ثانية بالتايملاين
   function layout(){ if(!P.clips.length) return; const r = outRatio(), w = Math.min(stage.clientWidth - 16, (stage.clientHeight - 8) * r), h = w / r; if(w < 10) return;
-    cv.style.width = w + 'px'; cv.style.height = h + 'px'; if(!exporting){ const k = Math.min(devicePixelRatio || 1, 2), pw = Math.round(w * k), ph = Math.round(h * k); if(cv.width !== pw || cv.height !== ph){ cv.width = pw; cv.height = ph; } if(glc.width !== pw || glc.height !== ph){ glc.width = pw; glc.height = ph; } } dirtyF = true; }
+    cv.style.width = w + 'px'; cv.style.height = h + 'px'; if(!exporting){ const k = Math.min(devicePixelRatio || 1, matchMedia('(pointer:coarse)').matches ? 1.5 : 2), pw = Math.round(w * k), ph = Math.round(h * k); if(cv.width !== pw || cv.height !== ph){ cv.width = pw; cv.height = ph; } if(glc.width !== pw || glc.height !== ph){ glc.width = pw; glc.height = ph; } } dirtyF = true; }
   new ResizeObserver(layout).observe(stage); addEventListener('resize', layout);
 
   // ---------- التايملاين ----------

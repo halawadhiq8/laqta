@@ -79,7 +79,7 @@ const TRI = Object.fromEntries(TRS.map(x => [x[0], x[2]]));
 const RATIOS = [['orig', 'الأصل', 0], ['9:16', '9:16 ريلز', 9 / 16], ['4:5', '4:5 بوست', .8], ['1:1', '1:1', 1], ['16:9', '16:9 يوتيوب', 16 / 9], ['2.39', 'سينما 2.39', 2.39]];
 const SPEEDS = [.25, .5, .75, 1, 1.5, 2, 3, 4];
 const MOVES = [['none', 'ثابت'], ['in', 'زوم للداخل'], ['out', 'زوم للخارج'], ['left', 'يمشي يسار'], ['right', 'يمشي يمين'], ['up', 'يطلع فوق'], ['down', 'ينزل تحت']];
-const SFXN = Object.fromEntries(Object.entries(G.SFX).filter(([k]) => k !== 'auto' && k !== 'none'));
+const SFXN = {}; // انشالت كل الأصوات القديمة. المكتبة الجديدة تنقرى من sfx/lib.json
 // مكتبة المؤثرات الصوتية (١٠ أقسام) من sfx/lib.json
 const SLIB = await fetch('sfx/lib.json').then(r => r.json()).catch(() => ({cats:[], items:[]}));
 SLIB.items.forEach(x => { SFXN[x.k] = x.n; });
@@ -280,7 +280,7 @@ export function createEditor(root, opts){
   // كل المؤثرات اللي لازم تشتغل: اللي حطها المستخدم + صوت الموشن + صوت الانتقالات
   function cues(){ const out = P.sfx.map(x => ({t:x.at, n:x.name, v:x.vol}));
     P.items.forEach(g => { if(g.kind === 'cap') return; const n = G.sfxOf(g); if(n && SFXN[n]) out.push({t:Math.max(0, /riser/.test(n) ? g.at - .9 : g.at - .02), n, v:g.sfxVol ?? .6}); });
-    const st = starts(); P.clips.forEach((c, i) => { if(!i || c.tr === 'none' || c.trSfx === false) return; const n = TRS.find(x => x[0] === c.tr)[3]; if(n) out.push({t:Math.max(0, st[i] - .2), n, v:.55}); });
+    const st = starts(); P.clips.forEach((c, i) => { if(!i || c.tr === 'none' || c.trSfx === false) return; const n = TRS.find(x => x[0] === c.tr)[3]; if(n && SFXN[n]) out.push({t:Math.max(0, st[i] - .2), n, v:.55}); });
     return out; }
   let music = null;
   function musicStart(){ musicStop(); const m = P.music; if(!m || !actx) return; const off = t - m.at; if(off >= m.buf.duration) return;
@@ -445,7 +445,7 @@ export function createEditor(root, opts){
   stage.addEventListener('click', e => { if(e.target === cv) return; if(sel){ sel = null; renderTL(); tool(); dirtyF = true; } });
 
   // ---------- الأدوات ----------
-  const MAIN_V = [['add', 'plus', 'إضافة'], ['motion', 'layers', 'موشن'], ['caps', 'cc', 'كابشن'], ['sfx', 'bolt', 'مؤثرات'], ['music', 'music', 'موسيقى'], ['ratio', 'ratio', 'المقاس'], ['crop', 'crop', 'زوم وميلان'], ['adj', 'adj', 'الألوان'], ['lut', 'lut', 'LUTs'], ['fx', 'fx', 'ايفكتات'], ['tr', 'tr', 'انتقالات']];
+  const MAIN_V = [['add', 'plus', 'إضافة'], ['motion', 'layers', 'موشن'], ['caps', 'cc', 'كابشن'], ['sfx', 'bolt', 'SFX'], ['music', 'music', 'موسيقى'], ['ratio', 'ratio', 'المقاس'], ['crop', 'crop', 'زوم وميلان'], ['adj', 'adj', 'الألوان'], ['lut', 'lut', 'LUTs'], ['fx', 'fx', 'ايفكتات'], ['tr', 'tr', 'انتقالات']];
   const MAIN_P = [['swap', 'swap', 'تغيير الصورة'], ['adj', 'adj', 'الألوان'], ['lut', 'lut', 'LUTs'], ['fx', 'fx', 'ايفكتات'], ['ratio', 'ratio', 'القص'], ['motion', 'text', 'نص وملصقات']];
   const CLIP = [['done', 'check', 'تم'], ['split', 'cut', 'قص'], ['speed', 'speed', 'السرعة'], ['vol', 'vol', 'الصوت'], ['mv', 'move', 'حركة'], ['crop', 'crop', 'زوم وميلان'], ['adj', 'adj', 'الألوان'], ['lut', 'lut', 'LUTs'], ['fx', 'fx', 'ايفكتات'], ['tr', 'tr', 'انتقال'], ['ml', 'left', 'قدّام'], ['mr', 'right', 'ورا'], ['dup', 'copy', 'تكرار'], ['rm', 'trash', 'حذف']];
   const ITEM = [['done', 'check', 'تم'], ['edit', 'edit', 'تعديل'], ['time', 'clock', 'التوقيت'], ['dup', 'copy', 'تكرار'], ['rm', 'trash', 'حذف']];
@@ -477,7 +477,7 @@ export function createEditor(root, opts){
   // اللوحات: التعديل يروح للمقطع المختار، أو لكل المقاطع إذا ما فيه اختيار
   const target = () => selClip() || P.clips[ci];
   function setVal(fn){ const c = selClip(); (c ? [c] : P.clips).forEach(fn); dirtyF = true; cTm(); }
-  let capDraft = '', xfK = 'z', adjK = 'exp', fxK = 'grain', lutG = 'cin', lutCat = 'iphone', lutBase = {}, convCo = '', gCat = '', sfxPick = 'wh_soft', sfxCat = 'whoosh';
+  let capDraft = '', xfK = 'z', adjK = 'exp', fxK = 'grain', lutG = 'cin', lutCat = 'iphone', lutBase = {}, convCo = '', gCat = '', sfxPick = null, sfxCat = (SLIB.cats[0] || [''])[0];
   const scope = () => P.mode === 'photo' ? '' : `<div class="ed-scope">${selClip() ? 'على هالمقطع بس' : P.clips.length > 1 ? 'على كل المقاطع · اختار مقطع من تحت عشان تعدله بروحه' : ''}</div>`;
   const slider = (v, a, b, lab, key = '') => `<div class="ed-sl"><input type="range" min="${a}" max="${b}" value="${v}" ${key ? `data-k="${key}"` : ''}><output>${lab}</output></div>`;
   const cats = () => { const s = new Map([['سيارتي', []]]); Object.entries(G.TYPES).forEach(([k, d]) => { if(!LIB.has(k) || HIDE_T.has(k)) return; if(P.mode === 'photo' && (d.full || d.cat === 'انتقالات')) return; if(!s.has(d.cat)) s.set(d.cat, []); s.get(d.cat).push(k); }); if(!s.get('سيارتي').length) s.delete('سيارتي'); return s; };
@@ -503,6 +503,7 @@ export function createEditor(root, opts){
         <div class="ed-chips"><button data-capgo="all" class="pri">وزّع على الفيديو كامل</button><button data-capgo="here">من الخط الأبيض لين النهاية</button></div>` + capStyleForm();
     else if(k === 'capst') h = capStyleForm();
     else if(k === 'capedit'){ const g = selItem(); h = `<textarea class="ed-ta" data-capt rows="2">${esc(g.text)}</textarea>`; }
+    else if((k === 'sfx' || k === 'sfxpick') && !SLIB.items.length) h = `<div class="ed-scope">مكتبة SFX فاضية الحين. بتنضاف فيها أصوات حقيقية مسجلة.</div>`;
     else if(k === 'sfx' || k === 'sfxpick'){ const s = sel && sel.k === 'sfx' ? sfxOf(sel.id) : null;
       h = `<div class="ed-scope">${s ? 'اضغط على صوت عشان تبدله' : 'اضغط على صوت تسمعه، وبعدها «حطه هني» يحطه عند الخط الأبيض'}</div><div class="ed-chips">${SLIB.cats.map(([c, n]) => `<button data-sfc="${c}" class="${c === sfxCat ? 'on' : ''}">${n}</button>`).join('')}</div><div class="ed-sfl">${SLIB.items.filter(x => x.c === sfxCat).map(x => `<button data-sf="${x.k}" class="${(s ? s.name : sfxPick) === x.k ? 'on' : ''}">${ic('vol')}<span>${esc(x.n)}</span></button>`).join('')}</div>${s || !sfxPick ? '' : '<div class="ed-chips"><button data-sfadd class="pri">حطه هني</button></div>'}`; }
     else if(k === 'svol'){ const s = sfxOf(sel.id); h = slider(Math.round(s.vol * 100), 0, 150, Math.round(s.vol * 100) + '%', 'svol'); }
@@ -576,7 +577,7 @@ export function createEditor(root, opts){
       ${d.full ? '' : `<div class="ed-row"><label>الحجم</label><input type="range" data-c="scale" min="0.3" max="2.5" step="0.05" value="${g.scale || 1}"><output>${(g.scale || 1).toFixed(2)}</output></div><div class="ed-row"><label>الميلان</label><input type="range" data-c="rot" min="-45" max="45" step="1" value="${g.rot || 0}"><output>${g.rot || 0}°</output></div>`}
       ${P.mode === 'photo' ? '' : `<div class="ed-row"><label>دخول</label><select data-c="animIn">${Object.entries(G.ANIM).map(([v, l]) => `<option value="${v}" ${v === g.animIn ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="ed-row"><label>خروج</label><select data-c="animOut">${Object.entries(G.ANIM).map(([v, l]) => `<option value="${v}" ${v === g.animOut ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-      <div class="ed-row"><label>الصوت</label><select data-c="sfx">${sfxOpts(g.sfx || 'auto')}</select></div>`}
+      ${SLIB.items.length ? `<div class="ed-row"><label>الصوت</label><select data-c="sfx">${sfxOpts(g.sfx || 'auto')}</select></div>` : ''}`}
       <p class="ed-note">اسحب العنصر على الصورة عشان تغيّر مكانه.</p></div>`; }
   function capStyleForm(){ const S = P.cap; return `<div class="ed-sub">ستايل الكابشن</div><div class="ed-chips">${CAPS.map(([n, l]) => `<button data-cs="${n}" class="${S.style === n ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="ed-row"><label>الخط</label><select data-cf="font">${FONTS.map(f => `<option ${f === S.font ? 'selected' : ''}>${f}</option>`).join('')}</select></div>

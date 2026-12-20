@@ -179,7 +179,12 @@ input[type=range]::-moz-range-track{height:4px;background:var(--c3)}
 .ed-tools{flex:none;display:flex;overflow-x:auto;scrollbar-width:none;margin:6px 8px calc(6px + env(safe-area-inset-bottom));padding:4px;border-radius:30px;background:#000;box-shadow:0 14px 40px rgba(0,0,0,.5)}
 .ed-tools::-webkit-scrollbar{display:none}
 .ed-tools button{flex:1 0 auto;min-width:58px;height:54px;border:0;border-radius:24px;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:rgba(238,243,242,.6);font:500 10.5px var(--f);padding:0 6px;white-space:nowrap}
-.ed-tools button svg{width:21px;height:21px;stroke-width:1.5}
+.ed-tools button{height:66px;gap:4px}
+.ed-tools .rg{position:relative;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p) * 360deg),rgba(255,255,255,.12) 0)}
+.ed-tools .rg::before{content:'';position:absolute;inset:3px;border-radius:50%;background:#000}
+.ed-tools .rg svg{position:relative;width:18px;height:18px;stroke-width:1.5;color:#fff}
+.ed-tools button span{color:rgba(255,255,255,.75)}
+.ed-tools button.on{background:none}.ed-tools button.on .rg{--p:1}.ed-tools button.on span{color:var(--c6)}
 .ed-tools button.on{color:var(--c6);background:rgba(233,147,32,.1)}
 .ed[data-mode="photo"] .ed-bar,.ed[data-mode="photo"] .ed-tlw{display:none}
 .ed-out{position:fixed;inset:0;z-index:50;background:rgba(5,12,14,.92);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 18px);color:var(--ink)}

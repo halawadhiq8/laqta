@@ -438,7 +438,10 @@ export function createEditor(root, opts){
   const MUSI = [['done', 'check', 'تم'], ['mvol', 'vol', 'العلو'], ['music', 'swap', 'تغيير'], ['rm', 'trash', 'حذف']];
   let cur = '';
   function toolList(){ if(!sel) return P.mode === 'photo' ? MAIN_P : MAIN_V; if(sel.k === 'clip') return P.mode === 'photo' ? MAIN_P : CLIP; if(sel.k === 'item'){ const g = selItem(); return g && g.kind === 'cap' ? CAPI : (P.mode === 'photo' ? ITEM.filter(x => x[0] !== 'time') : ITEM); } if(sel.k === 'sfx') return SFXI; return MUSI; }
-  function tool(){ const L = toolList(); tools.innerHTML = L.map(([k, i, n]) => `<button data-t="${k}" class="${k === cur ? 'on' : ''}">${ic(i)}<span>${n}</span></button>`).join('');
+  // نفس حلقات الواجهة: لون ونسبة لكل أداة
+  const RING = {adj:['#BD3F16', .82], lut:['#E99320', .7], motion:['#7DA7A6', .64], caps:['#E99320', .48], tr:['#4A7983', .7], sfx:['#BD3F16', .36], fx:['#7DA7A6', .55], music:['#E99320', .6], ratio:['#4A7983', .4], add:['#7DA7A6', .9]},
+    RING_X = [['#BD3F16', .6], ['#7DA7A6', .5], ['#E99320', .7], ['#4A7983', .45]];
+  function tool(){ const L = toolList(); tools.innerHTML = L.map(([k, i, n], j) => { const [c, pp] = RING[k] || RING_X[j % RING_X.length]; return `<button data-t="${k}" class="${k === cur ? 'on' : ''}"><i class="rg" style="--c:${c};--p:${pp}">${ic(i)}</i><span>${n}</span></button>`; }).join('');
     if(cur && !L.some(x => x[0] === cur) && !['addm', 'mvol', 'sfxpick', 'motion'].includes(cur)) view(''); else if(cur) view(cur); }
   tools.onclick = e => { const b = e.target.closest('[data-t]'); if(!b) return; const k = b.dataset.t, c = selClip();
     if(k === 'add' || k === 'swap') return $('#fMedia').click();

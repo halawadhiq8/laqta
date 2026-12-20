@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#050C0E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="لقطة">
+<title>لقطة</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/readex-light.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="glow" aria-hidden="true"><i class="g1"></i><i class="g2"></i><i class="g3"></i></div>
+
+<main class="home" id="home">
+  <nav class="hm-nav">
+    <div class="logo"><span class="vf"></span><b>لقطة</b></div>
+    <span class="pill-tag">استوديو مونتاج</span>
+  </nav>
+
+  <header class="hm-hero">
+    <h1>كل لقطة<br>تستاهل تكون<br><em>سينمائية.</em></h1>
+    <p>مونتاج فيديو وتعديل صور بألوان أفلام، موشن، كابشن ومؤثرات صوتية. كل شي يصير على جهازك.</p>
+    <div class="hm-cta">
+      <button class="btn-orb" data-go="video"><span>ابدأ مونتاج</span><i data-ic="arrow"></i></button>
+      <button class="btn-link" data-go="photo">عدّل صورة <span class="ln"></span></button>
+    </div>
+  </header>
+
+  <section class="hm-cards">
+    <button class="glass-card" data-go="video">
+      <div class="gc-top"><span>فيديو</span><span class="chip-sm">ريلز · يوتيوب</span></div>
+      <div class="gc-orb"></div>
+      <b>مونتاج<br>فيديو</b>
+      <small>قص وترتيب، انتقالات، موشن، كابشن، موسيقى</small>
+      <span class="go-pill"><span>افتح</span><i data-ic="arrow"></i></span>
+    </button>
+    <button class="dark-card" data-go="photo">
+      <b>تعديل<br>صور</b>
+      <small>LUTs وألوان وايفكتات وقص ونصوص</small>
+      <span class="go-txt">افتح <span class="ln"></span></span>
+    </button>
+  </section>
+
+  <section class="hm-stats">
+    <div><b data-n="looks"></b><span>LUT سينمائي</span></div>
+    <div><b data-n="gfx"></b><span>موشن قرافيكس</span></div>
+    <div><b data-n="sfx"></b><span>مؤثر صوتي</span></div>
+  </section>
+
+  <section class="hm-kit">
+    <div class="kit-copy">
+      <span class="eyebrow">داخل الاستوديو</span>
+      <h2>أدوات المحترفين،<br>بلمسة إصبع.</h2>
+      <p>كل LUT مكتوب تحته متى تستخدمه، وكل انتقال معاه صوته.</p>
+    </div>
+    <div class="rail">
+      <div class="ring" style="--p:.82;--c:#BD3F16"><i data-ic="lut"></i><span>ألوان</span></div>
+      <div class="ring" style="--p:.64;--c:#7DA7A6"><i data-ic="layers"></i><span>موشن</span></div>
+      <div class="ring" style="--p:.48;--c:#E99320"><i data-ic="cc"></i><span>كابشن</span></div>
+      <div class="ring" style="--p:.7;--c:#4A7983"><i data-ic="tr"></i><span>انتقالات</span></div>
+      <div class="ring" style="--p:.36;--c:#BD3F16"><i data-ic="bolt"></i><span>مؤثرات</span></div>
+    </div>
+  </section>
+
+  <section class="hm-palette">
+    <span class="eyebrow">ألوان الاستوديو</span>
+    <h2>Orange &amp; Teal</h2>
+    <div class="sw"><i style="--c:#050C0E"></i><i style="--c:#132B35"></i><i style="--c:#1C3B42"></i><i style="--c:#4A7983"></i><i style="--c:#7DA7A6"></i><i style="--c:#BD3F16"></i><i style="--c:#E99320"></i></div>
+  </section>
+
+  <footer class="hm-foot">ملفاتك ما تطلع من جهازك. كل التعديل والتصدير يصير هني.</footer>
+</main>
+
+<section class="ed" id="ed" hidden></section>
+<input type="file" id="pickV" accept="video/*,image/*" multiple hidden>
+<input type="file" id="pickP" accept="image/*" hidden>
+
+<script src="js/gfx.js"></script><script src="js/gfx2.js"></script><script src="js/gfx3.js"></script><script src="js/gfx4.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

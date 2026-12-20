@@ -1,0 +1,633 @@
+/* لقطة — محرر الفيديو والصور.
+   الفيديو والصور ينرسمون بـ WebGL2 (ألوان + LUT + ايفكتات + انتقالات + حركة)، وبعدها فوقهم الموشن والكابشن بكانفس 2D،
+   والتصدير من الكانفس نفسه مع الصوت (المقاطع + الموسيقى + المؤثرات). كل شي يصير على الجهاز. */
+import {LOOKS, GROUPS, NOTES, lut as lookLut, process as gradePx} from './looks.js';
+const G = window.MontajiGFX;
+// بدون إيموجي نهائياً: أي نص ينرسم بالكانفس (موشن، كابشن، نصوص المستخدم) ينشال منه الإيموجي
+const EMO = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u20E3\u200D]/gu;
+const ARW = {'⬅':'←', '➡':'→', '⬆':'↑', '⬇':'↓', '◀':'◂', '▶':'▸'};
+const noEmo = s => typeof s !== 'string' ? s : s.replace(/[⬅➡⬆⬇◀▶]\uFE0F?/g, m => ARW[m[0]]).replace(EMO, ch => /[\u2194-\u2199]/.test(ch) ? ch : '').replace(/[ \t]{2,}/g, ' ').replace(/^[ \t]+|[ \t]+$/gm, '');
+(() => { const CP = CanvasRenderingContext2D.prototype; ['fillText', 'strokeText', 'measureText'].forEach(m => { const o = CP[m]; CP[m] = function(t, ...a){ return o.call(this, globalThis.__lqEmoOk ? t : noEmo(String(t)), ...a); }; }); })();
+// مكتبة الموشن: ٢٠٠ قالب — ٣٠ لسيارتي (صور فوفو الحقيقية) و١٧٠ عامة
+const CAR = ['fofo_hero', 'fofo_hero_front', 'fofo_drive', 'fofo_titleback', 'fofo_titleback_ar', 'fofo_parts', 'fofo_parts_wheels', 'fofo_build', 'fofo_spec', 'fofo_dims',
+  'fofo_angles', 'fofo_tilt', 'fofo_psi', 'fofo_wading', 'fofo_scan', 'fofo_lights', 'fofo_lights_pods', 'fofo_turn', 'fofo_lock', 'fofo_weights',
+  'fofo_axle', 'fofo_roof', 'fofo_payload', 'fofo_tow', 'fofo_solar', 'fofo_shocks', 'fofo_brand', 'fofo_warranty', 'fofo_product', 'fofo_compare'];
+const GEN = `title lower callout type quote burst neon gradient reveal stacked marker wordbox kinetic outline chapter ticker breaking glitchtext question hashtag titleneon titleoutline titleunder
+counter statbar donut bars timer countdown line pie stars gauge battery pricedrop thermo versus statcard trend
+list compare steps vs podium timeline table beforeafter cards proscons dosdonts mythfact ranking wronglist
+arrow circle warning pin price spotlight stop tip ribbon alertbar bigcheck bigcross notify chat search live tape redcircle underlineY
+follow social cta ytsub comment poll swipe endcard nextpart handlecard share
+letterbox vignette frame leak glitch rec flash grain dust confetti bokeh speedlines vhs burn flare tint snow rain fireworks lightsweep coldtint warmtint
+rings burstshapes orbit waves scribble chevrons corners blob sparkles textring shapebadge bar sunburst grid goldsparks
+wipe circlewipe barstr whip zoomburst diamonds inktr slidetr whiteflash blackfade
+gmap mappin route distance coords compass placetitle loctag weather placeinfo review stamp elevation localtime roadsign earthzoom hours gmap_desert gmap_camp route_plane
+rig tirepsi incline difflock fourwd angles wading recovery terrain difficulty buildsheet track fuel tripstats winch camp lift softsand tiresize gaugecluster`.split(/\s+/);
+export const LIB = new Set([...CAR, ...GEN].filter(k => G.TYPES[k]));
+// صور السيارة المفرّغة لازم تتحمل قبل الرسم
+G.IMG = G.IMG || {};
+const imgReady = Promise.all((G.PRELOAD || []).map(u => new Promise(r => { const i = new Image(); i.onload = i.onerror = () => r(); i.src = u; G.IMG[u] = i; })));
+// القوالب اللي شكلها كله إيموجي (مطر إيموجي، أعلام، يد…) ما تطلع أبداً
+export const HIDE_TYPES = ['emoji', 'hand', 'emojirain', 'money', 'fireemoji', 'flag', 'flag_kw', 'flag_om', 'flag_ae'];
+// نفس الشي بتعريفات القوالب: النصوص الافتراضية والأسماء، والحقول اللي كلها إيموجي تنشال
+const clean = v => typeof v === 'string' ? noEmo(v) : Array.isArray(v) ? v.map(clean) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)])) : v;
+Object.values(G.TYPES).forEach(d => { d.name = noEmo(d.name); d.def = clean(d.def || {}); d.fields = (d.fields || []).filter(f => !/emoji|^icon$|^ico$/i.test(f[0])).map(f => f.map((x, i) => i === 1 ? noEmo(x) : x && typeof x === 'object' ? clean(x) : x)); });
+Object.keys(G.SFX).forEach(k => G.SFX[k] = noEmo(G.SFX[k])); Object.keys(G.ANIM).forEach(k => G.ANIM[k] = noEmo(G.ANIM[k]));
+
+const I = {
+  play:'<path d="M7 4v16l13 -8z"/>', pause:'<path d="M6 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"/><path d="M14 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"/>',
+  cut:'<path d="M6 7m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M6 17m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M8.6 8.6l10.4 10.4"/><path d="M8.6 15.4l10.4 -10.4"/>',
+  vol:'<path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/>',
+  speed:'<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M13.41 10.59l2.59 -2.59"/><path d="M7 12a5 5 0 0 1 5 -5"/>',
+  fx:'<path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z"/>',
+  tr:'<path d="M21 17l-18 0"/><path d="M6 10l-3 -3l3 -3"/><path d="M3 7l18 0"/><path d="M18 20l3 -3l-3 -3"/>',
+  movie:'<path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M8 4l0 16"/><path d="M16 4l0 16"/><path d="M4 8l4 0"/><path d="M4 16l4 0"/><path d="M4 12l16 0"/><path d="M16 8l4 0"/><path d="M16 16l4 0"/>',
+  photo:'<path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12z"/><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5"/><path d="M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3"/>',
+  plus:'<path d="M12 5l0 14"/><path d="M5 12l14 0"/>',
+  left:'<path d="M15 6l-6 6l6 6"/>', right:'<path d="M9 6l6 6l-6 6"/>', back:'<path d="M9 6l6 6l-6 6"/>',
+  copy:'<path d="M7 7m0 2.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667z"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/>',
+  ratio:'<path d="M3 5m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z"/><path d="M7 12v-3h3"/><path d="M17 12v3h-3"/>',
+  up:'<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 9l5 -5l5 5"/><path d="M12 4l0 12"/>',
+  undo:'<path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/>', dl:'<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/>',
+  trash:'<path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/>',
+  lut:'<path d="M12 8m-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0"/><path d="M8 11a5 5 0 1 0 3.998 1.997"/><path d="M12.002 19.003a5 5 0 1 0 3.998 -8.003"/>',
+  adj:'<path d="M14 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 6l8 0"/><path d="M16 6l4 0"/><path d="M8 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 12l2 0"/><path d="M10 12l10 0"/><path d="M17 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 18l11 0"/><path d="M19 18l1 0"/>',
+  check:'<path d="M5 12l5 5l10 -10"/>',
+  text:'<path d="M4 20l3 0"/><path d="M14 20l7 0"/><path d="M6.9 15l6.9 0"/><path d="M10.2 6.3l5.8 13.7"/><path d="M5 20l6 -16l2 0l7 16"/>',
+  layers:'<path d="M12 4l-8 4l8 4l8 -4l-8 -4"/><path d="M4 12l8 4l8 -4"/><path d="M4 16l8 4l8 -4"/>',
+  music:'<path d="M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M9 17v-13h10v13"/><path d="M9 8h10"/>',
+  cc:'<path d="M3 5m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z"/><path d="M10 10.5a1.5 1.5 0 0 0 -3 0v3a1.5 1.5 0 0 0 3 0"/><path d="M17 10.5a1.5 1.5 0 0 0 -3 0v3a1.5 1.5 0 0 0 3 0"/>',
+  bolt:'<path d="M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11"/>',
+  edit:'<path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/>',
+  clock:'<path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 7v5l3 3"/>',
+  move:'<path d="M16 4l4 0l0 4"/><path d="M14 10l6 -6"/><path d="M8 20l-4 0l0 -4"/><path d="M4 20l6 -6"/><path d="M16 20l4 0l0 -4"/><path d="M14 14l6 6"/><path d="M8 4l-4 0l0 4"/><path d="M4 4l6 6"/>',
+  swap:'<path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/>',
+  x:'<path d="M18 6l-12 12"/><path d="M6 6l12 12"/>', arrow:'<path d="M5 12l14 0"/><path d="M5 12l6 6"/><path d="M5 12l6 -6"/>'};
+export const ic = k => '<svg viewBox="0 0 24 24">' + (I[k] || '') + '</svg>';
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const esc = s => noEmo(String(s ?? '')).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
+const fmt = t => { t = Math.max(0, t); const m = t / 60 | 0, s = t % 60; return String(m).padStart(2, '0') + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+// ---------- القوائم ----------
+const ADJ = [['exp', 'التعريض', -100], ['con', 'التباين', -100], ['hi', 'الإضاءات', -100], ['sh', 'الظلال', -100], ['wh', 'الأبيض', -100], ['bk', 'الأسود', -100], ['sat', 'التشبع', -100], ['vib', 'الحيوية', -100], ['temp', 'الحرارة', -100], ['tint', 'الصبغة', -100], ['fade', 'البهتان', 0], ['sharp', 'الحدة', 0]];
+const FX = [['grain', 'حبيبات فيلم', 40], ['vig', 'تغميق الأطراف', 45], ['glow', 'توهج', 45], ['leak', 'تسريب ضوء', 55], ['bars', 'أشرطة سينما', 100], ['rgb', 'فصل ألوان', 40], ['vhs', 'VHS', 60], ['glitch', 'جلتش', 45], ['shake', 'اهتزاز', 35], ['blur', 'ضبابية', 40]];
+// [المفتاح، الاسم، رقم الشيدر، المؤثر الصوتي اللي يناسبه]
+const TRS = [['none', 'بدون', 0, ''], ['black', 'أسود', 1, ''], ['white', 'فلاش أبيض', 2, 't_flash'], ['zoom', 'زووم', 3, 't_whoosh_soft'], ['blur', 'ضبابي', 4, 't_air'], ['whip', 'ويب سريع', 5, 't_whip'],
+  ['spin', 'لفّة', 6, 't_whoosh_hard'], ['zblur', 'زوم ضبابي', 7, 't_whoosh_hard'], ['glitch', 'جلتش', 8, 't_glitch'], ['leak', 'تسريب ضوء', 9, 't_air'], ['punch', 'بنش', 10, 't_punch']];
+const TRI = Object.fromEntries(TRS.map(x => [x[0], x[2]]));
+const RATIOS = [['orig', 'الأصل', 0], ['9:16', '9:16 ريلز', 9 / 16], ['4:5', '4:5 بوست', .8], ['1:1', '1:1', 1], ['16:9', '16:9 يوتيوب', 16 / 9], ['2.39', 'سينما 2.39', 2.39]];
+const SPEEDS = [.25, .5, .75, 1, 1.5, 2, 3, 4];
+const MOVES = [['none', 'ثابت'], ['in', 'زوم للداخل'], ['out', 'زوم للخارج'], ['left', 'يمشي يسار'], ['right', 'يمشي يمين'], ['up', 'يطلع فوق'], ['down', 'ينزل تحت']];
+const SFXN = Object.fromEntries(Object.entries(G.SFX).filter(([k]) => k !== 'auto' && k !== 'none'));
+const SKIP_CATS = new Set(['شعاري وصوري']);
+const FONTS = Object.keys(G.H.WEIGHTS).filter(f => !/Nastaliq/.test(f));
+// ستايلات الكابشن
+const CAPS = [['bold', 'عريض'], ['box', 'صندوق'], ['word', 'كلمة كلمة'], ['karaoke', 'كاريوكي'], ['outline', 'إطار قوي'], ['neon', 'نيون'], ['type', 'كتابة'], ['cinema', 'ترجمة أفلام']];
+const zeroG = () => Object.fromEntries(ADJ.map(a => [a[0], 0])), zeroF = () => Object.fromEntries(FX.map(a => [a[0], 0]));
+
+// ---------- الشيدر ----------
+const VS = `#version 300 es
+in vec2 a; out vec2 uv; void main(){ uv = vec2(a.x * .5 + .5, .5 - a.y * .5); gl_Position = vec4(a, 0., 1.); }`;
+const FS = `#version 300 es
+precision highp float; precision highp sampler3D;
+in vec2 uv; out vec4 o;
+uniform sampler2D V; uniform sampler3D L; uniform float lutK, lutN, T, tr, trS, A; uniform int trT; uniform vec2 sc, px; uniform vec3 mv;
+uniform float exp_, con, hi, sh, wh, bk, sat, vib, temp, tint, fade, sharp;
+uniform float fGrain, fVig, fGlow, fLeak, fBars, fRgb, fVhs, fGlitch, fShake, fBlur;
+float h1(float n){ return fract(sin(n) * 43758.5453); }
+float h2(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+vec3 tap(vec2 p){ if(p.x < 0. || p.y < 0. || p.x > 1. || p.y > 1.) return vec3(0.); return texture(V, p).rgb; }
+void main(){
+  vec2 q = uv;
+  if(fShake > 0.) q += fShake * .012 * vec2(sin(T * 23.) + .5 * sin(T * 37.), cos(T * 29.) + .5 * sin(T * 41.));
+  float z = (1. + mv.x) * (1. + fShake * .03 + (trT == 3 ? .4 * tr : 0.) + (trT == 10 ? .28 * tr : 0.) + (trT == 7 ? .5 * tr : 0.));
+  vec2 bd = vec2(0.); float rad = 0.;
+  vec2 d0 = q - .5;
+  if(trT == 6){ float an = tr * 1.4 * trS; d0 = mat2(cos(an), -sin(an), sin(an), cos(an)) * d0; z *= 1. + tr * .6; rad = tr * .05; }
+  vec2 p = d0 / z * sc + .5 + mv.yz;
+  if(trT == 5){ p.x += tr * .32 * trS; bd = vec2(tr * .09, 0.); }
+  if(trT == 7) rad = tr * .14;
+  float gk = max(fGlitch, trT == 8 ? tr : 0.);
+  if(gk > 0.){ float k = floor(T * 12.), s = floor(q.y * 22. + k * 7.); p.x += step(1. - .3 * gk, h1(s + k)) * (h1(s * 3.1) - .5) * .14 * gk; }
+  if(fVhs > 0.) p.x += (h2(vec2(floor(q.y * 240.), floor(T * 30.))) - .5) * .004 * fVhs + sin(q.y * 26. + T * 3.) * .0016 * fVhs;
+  float bl = fBlur * 5. + (trT == 4 ? tr * 16. : 0.);
+  vec3 c;
+  if(bd.x > 0. || rad > 0.){ c = vec3(0.); for(int i = 0; i < 14; i++){ float f = float(i) / 13. - .5; c += tap(p + bd * f + (p - .5) * rad * f); } c /= 14.; }
+  else if(bl > .01){ c = vec3(0.); float w = 0.; for(int i = -3; i <= 3; i++) for(int j = -3; j <= 3; j++){ vec2 d = vec2(float(i), float(j)); float k = exp(-dot(d, d) / 7.); c += tap(p + d * px * bl / 2.) * k; w += k; } c /= w; }
+  else c = tap(p);
+  float ca = fRgb * .007 + gk * .006 + fVhs * .002;
+  if(ca > 0.){ c.r = tap(p + vec2(ca, 0.)).r; c.b = tap(p - vec2(ca, 0.)).b; }
+  if(sharp > 0.){ vec3 n = tap(p + vec2(px.x, 0.)) + tap(p - vec2(px.x, 0.)) + tap(p + vec2(0., px.y)) + tap(p - vec2(0., px.y)); c += (c - n * .25) * sharp * 1.6; }
+  c = max(c, 0.);
+  c *= exp2(exp_ * 1.6);
+  c *= vec3(1. + temp * .16 + tint * .05, 1. - tint * .12, 1. - temp * .2 + tint * .05);
+  float l = dot(c, vec3(.2126, .7152, .0722));
+  c += sh * .32 * (1. - smoothstep(0., .55, l)) * (.25 + l);
+  c += hi * .3 * smoothstep(.45, 1., l);
+  c = c * (1. + wh * .25 * smoothstep(.6, 1., l));
+  c = c + bk * .12 * (1. - smoothstep(0., .3, l));
+  c = clamp(c, 0., 2.);
+  vec3 s = c * c * (3. - 2. * clamp(c, 0., 1.));
+  c = con >= 0. ? mix(c, s, con) : mix(c, vec3(.5) + (c - .5) * .55, -con);
+  l = dot(c, vec3(.2126, .7152, .0722));
+  float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+  c = mix(vec3(l), c, 1. + sat + vib * (1. - (mx - mn)) * 1.1);
+  c = mix(c, c * .84 + .11, fade);
+  c = clamp(c, 0., 1.);
+  if(lutK > 0.) c = mix(c, texture(L, c * (lutN - 1.) / lutN + .5 / lutN).rgb, lutK);
+  if(fGlow > 0.){ vec3 g = vec3(0.); for(int i = 0; i < 12; i++){ float a = float(i) * .5236; for(int r = 1; r <= 2; r++) g += max(tap(p + vec2(cos(a), sin(a)) * px * float(r) * 9.) - .55, 0.); } c += g / 24. * fGlow * 2.2; }
+  float lk = max(fLeak, trT == 9 ? tr * 1.6 : 0.);
+  if(lk > 0.){ vec2 lp = vec2(.08 + .18 * sin(T * .45), .18 + .1 * cos(T * .3)); float d = distance(vec2(q.x, q.y * 1.4), lp); vec3 lc = vec3(1., .42, .12) * smoothstep(.95, 0., d) + vec3(1., .75, .35) * .35 * smoothstep(.5, 0., distance(q, vec2(1.05, .9 + .1 * sin(T * .6)))); c = 1. - (1. - c) * (1. - clamp(lc * lk, 0., 1.)); if(trT == 9) c += vec3(1., .7, .4) * tr * tr * .6; }
+  if(fVhs > 0.){ c *= 1. - .1 * fVhs * (.5 + .5 * sin(q.y * 900.)); c = mix(c, vec3(dot(c, vec3(.3, .59, .11))), .18 * fVhs); c += vec3(.03, 0., .05) * fVhs; }
+  if(fVig > 0.){ vec2 d = q - .5; d.x *= mix(1., A, .5); c *= 1. - fVig * smoothstep(.25, .85, length(d) * 1.25); }
+  if(fGrain > 0.){ float n = h2(q * vec2(997., 571.) + fract(T * 7.31) * 91.) - .5; c += n * .2 * fGrain * (1. - .4 * l); }
+  if(trT == 1) c *= 1. - tr; else if(trT == 2) c = mix(c, vec3(1.), tr);
+  if(fBars > 0.){ float b = max(0., 1. - A / 2.39) * .5 * fBars; if(A > 2.2) b = .06 * fBars; if(q.y < b || q.y > 1. - b) c = vec3(0.); }
+  o = vec4(clamp(c, 0., 1.), 1.);
+}`;
+
+export function createEditor(root, opts){
+  const $ = s => root.querySelector(s), $$ = s => [...root.querySelectorAll(s)];
+  root.innerHTML = `
+    <div class="ed-top"><button data-a="exit" aria-label="رجوع">${ic('back')}</button><button data-a="undo" aria-label="تراجع" disabled>${ic('undo')}</button><b class="ed-title"></b><span class="sp"></span><button data-a="save" class="sv">${ic('dl')}<span>تصدير</span></button></div>
+    <div class="ed-stage"><canvas id="cv"></canvas><span class="ed-hint" hidden></span></div>
+    <div class="ed-bar" dir="ltr"><span class="tm">00:00.0</span><button class="pl" aria-label="تشغيل">${ic('play')}</button><span class="du">00:00.0</span></div>
+    <div class="ed-tlw"><div class="ed-tl" dir="ltr"><div class="ed-track"></div><div class="ed-lane" data-lane="v"></div><div class="ed-lane" data-lane="a"></div></div><i class="ed-head"></i></div>
+    <div class="ed-panel" hidden></div>
+    <div class="ed-tools"></div>
+    <input type="file" id="fMedia" accept="video/*,image/*" multiple hidden><input type="file" id="fCube" accept=".cube,.CUBE" hidden><input type="file" id="fMusic" accept="audio/*,video/*" hidden>`;
+  const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('.ed-stage'), tl = $('.ed-tl'), track = $('.ed-track'), laneV = $('[data-lane="v"]'), laneA = $('[data-lane="a"]'), panel = $('.ed-panel'), tools = $('.ed-tools'), hint = $('.ed-hint');
+
+  // ---------- WebGL2 (كانفس مخفي، ونرسمه على الكانفس الظاهر) ----------
+  const glc = document.createElement('canvas');
+  const gl = glc.getContext('webgl2', {preserveDrawingBuffer:true, premultipliedAlpha:false, antialias:false});
+  if(!gl){ root.innerHTML = '<p class="ed-nogl">جهازك ما يدعم محرك الفيديو (WebGL2).<br>حدّث النظام وجرب مرة ثانية.</p>'; return null; }
+  const mk = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if(!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+  const prog = gl.createProgram(); gl.attachShader(prog, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, mk(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const aLoc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(aLoc); gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
+  const U = {}; ['V', 'L', 'lutK', 'lutN', 'T', 'tr', 'trS', 'A', 'trT', 'sc', 'px', 'mv', 'exp_', ...ADJ.map(a => a[0]).filter(k => k !== 'exp'), 'fGrain', 'fVig', 'fGlow', 'fLeak', 'fBars', 'fRgb', 'fVhs', 'fGlitch', 'fShake', 'fBlur'].forEach(k => U[k] = gl.getUniformLocation(prog, k));
+  gl.uniform1i(U.V, 0); gl.uniform1i(U.L, 1);
+  const vtex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, vtex);
+  [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(([a, b]) => gl.texParameteri(gl.TEXTURE_2D, a, b));
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+  const ltex = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, ltex);
+  [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]].forEach(([a, b]) => gl.texParameteri(gl.TEXTURE_3D, a, b));
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  let lutOn = '', lutSize = 2, texSrc = null;
+  let CUBES = []; try{ CUBES = JSON.parse(localStorage.getItem('lq_cubes') || '[]'); }catch(e){}
+  const cubeData = {}; CUBES.forEach(c => { try{ cubeData[c.id] = {n:c.n, d:Uint8Array.from(atob(c.b), x => x.charCodeAt(0))}; }catch(e){} });
+  // لوتات التحويل من Log (luts/*.bin، 33³) تنجاب أول ما تنطلب، والدمج = التحويل ثم ستايل الألوان
+  let CVI = []; const CV = {}, CVL = {}, MX = {};
+  fetch('luts/index.json').then(r => r.json()).then(j => { CVI = j; if(cur === 'lut') view('lut'); }).catch(() => {});
+  function loadCv(k){ if(CV[k] || CVL[k]) return; CVL[k] = fetch('luts/' + k + '.bin').then(r => r.arrayBuffer()).then(b => { CV[k] = new Uint8Array(b); lutOn = ''; dirtyF = true; if(cur === 'lut') lutThumbs(); }).catch(() => { CVL[k] = null; }); }
+  function sample(T, r, g, b){ const n = 33, q = 32 / 255; let fr = r * q, fg = g * q, fb = b * q, ir = Math.min(31, fr | 0), ig = Math.min(31, fg | 0), ib = Math.min(31, fb | 0); fr -= ir; fg -= ig; fb -= ib; const o = [0, 0, 0];
+    for(let z = 0; z < 2; z++) for(let y = 0; y < 2; y++) for(let x = 0; x < 2; x++){ const w = (x ? fr : 1 - fr) * (y ? fg : 1 - fg) * (z ? fb : 1 - fb); if(!w) continue; const i = (((ib + z) * n + ig + y) * n + ir + x) * 3; o[0] += T[i] * w; o[1] += T[i + 1] * w; o[2] += T[i + 2] * w; } return o; }
+  function mixTable(base, look){ const id = base + ':' + look; if(MX[id]) return MX[id]; const C = CV[base]; if(!C) return null; const L = lookLut(look); if(!L) return C; const u = new Uint8Array(C.length);
+    for(let i = 0; i < C.length; i += 3){ const o = sample(L, C[i], C[i + 1], C[i + 2]); u[i] = clamp(Math.round(o[0]), 0, 255); u[i + 1] = clamp(Math.round(o[1]), 0, 255); u[i + 2] = clamp(Math.round(o[2]), 0, 255); } return MX[id] = u; }
+  // الجدول النهائي لأي مفتاح: [المقاس، البايتات]
+  function lutTable(key){ if(key.startsWith('cube:')){ const c = cubeData[key.slice(5)]; return c ? [c.n, c.d] : null; }
+    if(key.startsWith('cv:')){ const k = key.slice(3); loadCv(k); return CV[k] ? [33, CV[k]] : null; }
+    if(key.startsWith('mx:')){ const [, b, l] = key.split(':'); loadCv(b); const t = CV[b] && mixTable(b, l); return t ? [33, t] : null; }
+    if(!LOOKS[key] || !LOOKS[key][2]) return null; const f = lookLut(key), u = new Uint8Array(f.length); for(let i = 0; i < f.length; i++) u[i] = clamp(Math.round(f[i]), 0, 255); return [33, u]; }
+  function lutBytes(key){ return lutTable(key); }
+  function bindLut(key){ if(key === lutOn) return lutSize > 2; const b = lutBytes(key); if(!b && /^(cv|mx):/.test(key)) return false; gl.activeTexture(gl.TEXTURE1);
+    if(b){ gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB8, b[0], b[0], b[0], 0, gl.RGB, gl.UNSIGNED_BYTE, b[1]); lutSize = b[0]; } else { gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB8, 2, 2, 2, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(24)); lutSize = 2; }
+    lutOn = key; return !!b; }
+  function parseCube(txt){ let n = 0; const v = []; for(const line of txt.split(/\r?\n/)){ const s = line.trim(); if(!s || s[0] === '#') continue; const m = s.match(/^LUT_3D_SIZE\s+(\d+)/i); if(m){ n = +m[1]; continue; } if(/^[A-Z_]/i.test(s)) continue; const p = s.split(/\s+/).map(Number); if(p.length >= 3 && p.every(x => !isNaN(x))) v.push(p[0], p[1], p[2]); }
+    if(!n || n > 65 || v.length < n * n * n * 3) return null; const u = new Uint8Array(n * n * n * 3); for(let i = 0; i < u.length; i++) u[i] = clamp(Math.round(v[i] * 255), 0, 255); return {n, d:u}; }
+
+  // ---------- المشروع ----------
+  const SRC = {}; let sid = 0;
+  const P = {mode:'video', clips:[], items:[], sfx:[], ratio:'orig', fit:'cover', cap:{style:'bold', font:'Tajawal', size:78, color:'#FFFFFF', accent:'#E99320', y:.72}, music:null};
+  let sel = null; // {k:'clip', i} | {k:'item', id} | {k:'sfx', id} | {k:'music'}
+  let t = 0, playing = false, ci = 0, actx = null, master = null, dirtyF = true, prevT = 0, lastNow = 0;
+  const PHOTO_T = 2;
+  const newClip = (s, a, b) => ({id:uid(), s, in:a, out:b, sp:1, vol:1, g:zeroG(), lut:'none', lk:1, fx:zeroF(), tr:'none', mv:SRC[s].kind === 'img' ? 'in' : 'none'});
+  const dur = c => (c.out - c.in) / c.sp, total = () => P.mode === 'photo' ? 10 : P.clips.reduce((a, c) => a + dur(c), 0);
+  const starts = () => { let a = 0; return P.clips.map(c => { const s = a; a += dur(c); return s; }); };
+  function at(time){ const st = starts(); for(let i = 0; i < P.clips.length; i++) if(time < st[i] + dur(P.clips[i]) - 1e-4 || i === P.clips.length - 1) return [i, st[i]]; return [0, 0]; }
+  const outRatio = () => { const r = RATIOS.find(x => x[0] === P.ratio)[2]; if(r) return r; const c = P.clips[0], s = c && SRC[c.s]; return s && s.w ? s.w / s.h : 9 / 16; };
+  const item = id => P.items.find(x => x.id === id), sfxOf = id => P.sfx.find(x => x.id === id);
+  const selClip = () => sel && sel.k === 'clip' ? P.clips[sel.i] : null, selItem = () => sel && sel.k === 'item' ? item(sel.id) : null;
+
+  // ---------- تراجع ----------
+  const hist = []; let last = '';
+  const snap = () => JSON.stringify({clips:P.clips, items:P.items, sfx:P.sfx, ratio:P.ratio, fit:P.fit, cap:P.cap, mv:P.music && {vol:P.music.vol, at:P.music.at}});
+  function commit(){ const s = snap(); if(s === last) return; if(last) hist.push(last); if(hist.length > 80) hist.shift(); last = s; $('[data-a="undo"]').disabled = !hist.length; }
+  function undo(){ if(!hist.length) return; pause(); last = hist.pop(); const o = JSON.parse(last); Object.assign(P, {clips:o.clips, items:o.items, sfx:o.sfx, ratio:o.ratio, fit:o.fit, cap:o.cap}); if(P.music && o.mv) Object.assign(P.music, o.mv);
+    sel = null; $('[data-a="undo"]').disabled = !hist.length; t = Math.min(t, total()); layout(); renderTL(); seek(t); tool(); }
+  let cT = 0; const cTm = () => { clearTimeout(cT); cT = setTimeout(commit, 400); };
+
+  // ---------- استيراد ----------
+  const isImg = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|gif|avif)$/i.test(f.name);
+  const isVid = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
+  function loadSrc(file){ return new Promise(res => { const id = 's' + (++sid), url = URL.createObjectURL(file);
+    if(isImg(file)){ const im = new Image(); im.onload = () => { SRC[id] = {id, kind:'img', url, el:im, dur:30, w:im.naturalWidth, h:im.naturalHeight, th:[], name:file.name}; thumbImg(SRC[id]); res(SRC[id]); }; im.onerror = () => { URL.revokeObjectURL(url); res(null); }; im.src = url; return; }
+    const v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.crossOrigin = 'anonymous'; v.src = url; v.className = 'ed-src'; document.body.append(v);
+    const done = ok => { if(!ok){ v.remove(); URL.revokeObjectURL(url); return res(null); } SRC[id] = {id, kind:'vid', url, el:v, dur:v.duration, w:v.videoWidth, h:v.videoHeight, th:[], name:file.name}; v.addEventListener('seeked', () => dirtyF = true); hookAudio(SRC[id]); res(SRC[id]); };
+    v.onloadedmetadata = () => { if(!isFinite(v.duration) || !v.videoWidth) return done(false); done(true); }; v.onerror = () => done(false); setTimeout(() => !SRC[id] && done(false), 20000); }); }
+  function thumbImg(s){ const h = 48, w = Math.round(h * clamp(s.w / s.h, .5, 2)), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(s.el, 0, 0, w, h); s.th = [{t:0, c}]; }
+  async function thumbs(s){ if(s.kind === 'img') return; const n = clamp(Math.ceil(s.dur / 1.5), 1, 40), v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = s.url; v.className = 'ed-src'; document.body.append(v);
+    await new Promise(r => { v.onloadeddata = r; v.onerror = r; setTimeout(r, 8000); }); const h = 48, w = Math.round(h * clamp(s.w / s.h, .5, 2));
+    for(let i = 0; i < n; i++){ const tt = Math.min(s.dur - .05, (i + .5) * s.dur / n); await new Promise(r => { const f = () => { v.removeEventListener('seeked', f); r(); }; v.addEventListener('seeked', f); v.currentTime = tt; setTimeout(r, 1500); });
+      const c = document.createElement('canvas'); c.width = w; c.height = h; try{ c.getContext('2d').drawImage(v, 0, 0, w, h); }catch(e){} s.th.push({t:tt, c}); if(i % 4 === 3) renderTL(); }
+    v.remove(); renderTL(); }
+  async function addFiles(files, replace){ let list = [...files].filter(f => P.mode === 'photo' ? isImg(f) : isImg(f) || isVid(f)); if(!list.length){ say('اختار ' + (P.mode === 'photo' ? 'صورة' : 'فيديو أو صورة')); return; }
+    say('لحظة… أجهز الملفات'); pause();
+    if(P.mode === 'photo'){ list = list.slice(0, 1); if(P.clips.length){ const old = P.clips[0]; const s = await loadSrc(list[0]); if(!s) return say('ما قدرت أفتح الصورة'); const n = newClip(s.id, 0, 10); Object.assign(n, {g:old.g, fx:old.fx, lut:old.lut, lk:old.lk, mv:'none'}); P.clips = [n]; commit(); layout(); seek(PHOTO_T); return say(''); } }
+    const first = !P.clips.length; let pos = first ? 0 : at(t)[0] + 1;
+    for(const f of list){ const s = await loadSrc(f); if(!s){ say('ما قدرت أفتح ' + f.name); continue; } const c = newClip(s.id, 0, s.kind === 'img' ? (P.mode === 'photo' ? 10 : 3) : s.dur); if(P.mode === 'photo') c.mv = 'none'; P.clips.splice(pos++, 0, c); thumbs(s); }
+    if(!P.clips.length){ say('ما قدرت أفتح الملف'); return false; }
+    commit(); layout(); renderTL(); seek(first ? (P.mode === 'photo' ? PHOTO_T : 0) : t); tool(); say(''); return true; }
+  $('#fMedia').onchange = e => { const f = e.target.files; if(f && f.length) addFiles(f); e.target.value = ''; };
+  $('#fCube').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if(!f) return; const c = parseCube(await f.text()); if(!c){ say('ملف LUT مو صالح (لازم .cube ثلاثي الأبعاد)'); return; }
+    const id = 'c' + Date.now().toString(36), name = f.name.replace(/\.cube$/i, '').slice(0, 24); cubeData[id] = c; let b = ''; for(let i = 0; i < c.d.length; i += 8192) b += String.fromCharCode.apply(null, c.d.subarray(i, i + 8192));
+    CUBES.push({id, name, n:c.n, b:btoa(b)}); try{ localStorage.setItem('lq_cubes', JSON.stringify(CUBES)); }catch(er){ say('انضاف، بس ما انحفظ للمرة الجاية (المساحة)'); }
+    setVal(c2 => { c2.lut = 'cube:' + id; c2.lk = 1; }); view('lut'); };
+  $('#fMusic').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if(!f) return; audio(); say('لحظة… أجهز الموسيقى');
+    try{ const b = await actx.decodeAudioData(await f.arrayBuffer()); P.music = {name:f.name.replace(/\.[^.]+$/, ''), buf:b, vol:.6, at:0}; sel = {k:'music'}; commit(); renderTL(); tool(); view('mvol'); say(''); }
+    catch(er){ say('ما قدرت أقرا ملف الصوت'); } };
+
+  // ---------- الصوت ----------
+  const SB = {};
+  function audio(){ if(actx) return; try{ actx = new (window.AudioContext || window.webkitAudioContext)(); master = actx.createGain(); master.connect(actx.destination); Object.values(SRC).forEach(hookAudio); }catch(e){ actx = null; } }
+  function hookAudio(s){ if(!actx || s.node || s.kind !== 'vid') return; try{ s.node = actx.createGain(); actx.createMediaElementSource(s.el).connect(s.node); s.node.connect(master); }catch(e){} }
+  async function sfxBuf(name){ if(SB[name]) return SB[name]; audio(); if(!actx) return null; SB[name] = fetch('sfx/' + name + '.m4a').then(r => r.arrayBuffer()).then(a => actx.decodeAudioData(a)).catch(() => null); return SB[name]; }
+  async function blip(name, vol, when){ const b = await sfxBuf(name); if(!b || !actx) return; const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g); g.connect(master); s.start(when || 0); }
+  // كل المؤثرات اللي لازم تشتغل: اللي حطها المستخدم + صوت الموشن + صوت الانتقالات
+  function cues(){ const out = P.sfx.map(x => ({t:x.at, n:x.name, v:x.vol}));
+    P.items.forEach(g => { if(g.kind === 'cap') return; const n = G.sfxOf(g); if(n && SFXN[n]) out.push({t:Math.max(0, /riser/.test(n) ? g.at - .9 : g.at - .02), n, v:g.sfxVol ?? .6}); });
+    const st = starts(); P.clips.forEach((c, i) => { if(!i || c.tr === 'none' || c.trSfx === false) return; const n = TRS.find(x => x[0] === c.tr)[3]; if(n) out.push({t:Math.max(0, st[i] - .2), n, v:.55}); });
+    return out; }
+  let music = null;
+  function musicStart(){ musicStop(); const m = P.music; if(!m || !actx) return; const off = t - m.at; if(off >= m.buf.duration) return;
+    const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = m.buf; s.connect(g); g.connect(master); const now = actx.currentTime, T0 = total();
+    g.gain.setValueAtTime(m.vol, now); const fadeAt = T0 - 1.5 - t; if(fadeAt > 0){ g.gain.setValueAtTime(m.vol, now + fadeAt); g.gain.linearRampToValueAtTime(0, now + fadeAt + 1.5); }
+    if(off >= 0) s.start(now, off); else s.start(now - off, 0); music = {s, g}; }
+  function musicStop(){ if(music){ try{ music.s.stop(); }catch(e){} music = null; } }
+
+  // ---------- التشغيل ----------
+  function seek(time){ t = clamp(time, 0, Math.max(0, total() - .001)); prevT = t; if(!P.clips.length) return; const [i, st] = at(t), c = P.clips[i], s = SRC[c.s]; ci = i;
+    if(s.kind === 'vid'){ const lt = c.in + (t - st) * c.sp; if(Math.abs(s.el.currentTime - lt) > .03) s.el.currentTime = lt; }
+    dirtyF = true; if(playing) musicStart(); syncUI(); }
+  function startClip(i, lt){ const c = P.clips[i], s = SRC[c.s]; ci = i; Object.values(SRC).forEach(o => { if(o !== s && o.kind === 'vid' && !o.el.paused) o.el.pause(); });
+    if(s.kind !== 'vid') return; s.el.playbackRate = c.sp; if(s.node) s.node.gain.value = c.vol; else s.el.volume = Math.min(1, c.vol); if(Math.abs(s.el.currentTime - lt) > .05) s.el.currentTime = lt; const p = s.el.play(); if(p) p.catch(() => {}); }
+  function play(){ if(!P.clips.length || P.mode === 'photo') return; audio(); Object.values(SRC).forEach(hookAudio); if(actx && actx.state === 'suspended') actx.resume();
+    prime(); if(t >= total() - .05) t = 0; playing = true; lastNow = performance.now(); prevT = t - .001; const [i, st] = at(t), c = P.clips[i]; startClip(i, c.in + (t - st) * c.sp); musicStart(); syncUI(); }
+  // الآيفون ما يشغّل فيديو بصوت إلا من ضغطة: أول ضغطة تشغيل نفتح فيها كل المقاطع بصوت مكتوم وبعدين نوقفها
+  function prime(){ Object.values(SRC).forEach(s => { if(s.ok || s.kind !== 'vid') return; s.ok = 1; const g = s.node && s.node.gain.value; if(s.node) s.node.gain.value = 0; else s.el.muted = true;
+      const p = s.el.play(), back = () => { if(!(playing && P.clips[ci] && P.clips[ci].s === s.id)) s.el.pause(); if(s.node) s.node.gain.value = g; else s.el.muted = false; }; if(p) p.then(back, back); else back(); }); }
+  function pause(){ playing = false; Object.values(SRC).forEach(o => o.kind === 'vid' && o.el.pause()); musicStop(); syncUI(); }
+  let onEnd = null;
+  function step(now){ const dt = Math.min(.1, (now - lastNow) / 1000); lastNow = now; if(!playing || !P.clips.length) return;
+    const st = starts(), c = P.clips[ci], s = SRC[c.s], e0 = st[ci] + dur(c);
+    if(s.kind === 'img') t += dt; else { const v = s.el; t = (v.currentTime >= c.out - .04 || v.ended) ? e0 : st[ci] + Math.max(0, v.currentTime - c.in) / c.sp; }
+    if(t >= e0 - 1e-3){ if(ci + 1 < P.clips.length){ t = e0; startClip(ci + 1, P.clips[ci + 1].in); } else { t = total(); pause(); if(onEnd) onEnd(); return; } }
+    const nx = P.clips[ci + 1]; if(nx && SRC[nx.s].kind === 'vid' && nx.s !== c.s){ const nv = SRC[nx.s].el; if(nv.paused && Math.abs(nv.currentTime - nx.in) > .1 && e0 - t < 1.2) nv.currentTime = nx.in; }
+    if(actx) for(const q of cues()) if(q.t > prevT && q.t <= t) blip(q.n, q.v);
+    prevT = t; }
+
+  // ---------- الرسم ----------
+  function trAmt(){ const st = starts(), D = .5; let a = 0, ty = 0, sg = 1; const i = ci, c = P.clips[i], s0 = st[i], e0 = s0 + dur(c);
+    if(c.tr !== 'none' && i > 0 && t - s0 < D / 2){ a = 1 - (t - s0) / (D / 2); ty = TRI[c.tr]; sg = -1; }
+    const n = P.clips[i + 1]; if(n && n.tr !== 'none' && e0 - t < D / 2){ a = 1 - (e0 - t) / (D / 2); ty = TRI[n.tr]; sg = 1; }
+    return [clamp(a, 0, 1), ty, sg]; }
+  function moveOf(c, u){ const e = u * u * (3 - 2 * u); switch(c.mv){ case 'in': return [.16 * e, 0, 0]; case 'out': return [.16 * (1 - e), 0, 0]; case 'left': return [.12, .05 - .1 * e, 0]; case 'right': return [.12, -.05 + .1 * e, 0];
+    case 'up': return [.12, 0, .05 - .1 * e]; case 'down': return [.12, 0, -.05 + .1 * e]; default: return [0, 0, 0]; } }
+  function drawGL(){ const c = P.clips[ci], s = SRC[c.s], el = s.el; gl.viewport(0, 0, glc.width, glc.height);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, vtex);
+    if(s.kind === 'vid'){ if(el.readyState >= 2){ try{ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); }catch(e){} } texSrc = null; }
+    else if(texSrc !== el){ try{ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); texSrc = el; }catch(e){} }
+    const R = glc.width / glc.height, vw = s.kind === 'vid' ? el.videoWidth || s.w : s.w, vh = s.kind === 'vid' ? el.videoHeight || s.h : s.h, va = vw / vh; let sx = 1, sy = 1; const cover = P.fit === 'cover';
+    if(va > R){ if(cover) sx = R / va; else sy = va / R; } else { if(cover) sy = va / R; else sx = R / va; }
+    gl.uniform2f(U.sc, sx, sy); gl.uniform2f(U.px, 1 / vw, 1 / vh); gl.uniform1f(U.A, R); gl.uniform1f(U.T, P.mode === 'photo' ? 0 : t + 1.7);
+    const st = starts()[ci], u = clamp((t - st) / Math.max(.01, dur(c)), 0, 1), m = P.mode === 'photo' ? [0, 0, 0] : moveOf(c, u); gl.uniform3f(U.mv, m[0], m[1], m[2]);
+    const g = c.g; gl.uniform1f(U.exp_, g.exp / 100); ADJ.forEach(([k]) => { if(k !== 'exp') gl.uniform1f(U[k], g[k] / 100); });
+    const f = c.fx; gl.uniform1f(U.fGrain, f.grain / 100); gl.uniform1f(U.fVig, f.vig / 100); gl.uniform1f(U.fGlow, f.glow / 100); gl.uniform1f(U.fLeak, f.leak / 100); gl.uniform1f(U.fBars, f.bars / 100);
+    gl.uniform1f(U.fRgb, f.rgb / 100); gl.uniform1f(U.fVhs, f.vhs / 100); gl.uniform1f(U.fGlitch, f.glitch / 100); gl.uniform1f(U.fShake, f.shake / 100); gl.uniform1f(U.fBlur, f.blur / 100);
+    const on = c.lut !== 'none' && bindLut(c.lut); gl.uniform1f(U.lutK, on ? c.lk : 0); gl.uniform1f(U.lutN, lutSize);
+    const [a, ty, sg] = P.mode === 'photo' ? [0, 0, 1] : trAmt(); gl.uniform1f(U.tr, a); gl.uniform1i(U.trT, ty); gl.uniform1f(U.trS, sg); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+  // مقياس الموشن والكابشن: مصممة على 1080 عرض
+  const unit = (W, H) => Math.min(W / 1080, H / 1080 * .9);
+  function drawOver(c2, W, H, time){ const Uu = unit(W, H);
+    for(const g of P.items){ const lt = time - g.at; if(lt < 0 || lt > g.dur) continue;
+      if(g.kind === 'cap'){ drawCap(c2, g, lt, W, H, Uu); continue; }
+      const d = G.TYPES[g.type]; if(!d) continue; drawG(c2, g, W, H, time, Uu);
+      if(sel && sel.k === 'item' && sel.id === g.id && !exporting && !d.full){ c2.save(); c2.strokeStyle = 'rgba(233,147,32,.95)'; c2.setLineDash([6, 5]); c2.lineWidth = 2; const r = 60 * Uu * (g.scale || 1) + 20; c2.strokeRect(g.x * W - r, g.y * H - r * .6, r * 2, r * 1.2); c2.restore(); } } }
+  function drawG(c2, g, W, H, time, Uu){ const d = G.TYPES[g.type]; if(!d) return; const gg = Object.assign({}, g, {os:g.at, oe:g.at + g.dur});
+    try{ if(d.full){ c2.save(); c2.scale(W / 1080, H / 1920); G.draw(c2, time, gg, 1, 'Tajawal'); c2.restore(); }
+      else { gg.x = g.x * W / (1080 * Uu); gg.y = g.y * H / (1920 * Uu); G.draw(c2, time, gg, Uu, 'Tajawal'); } }catch(e){ console.warn('gfx', g.type, e); } }
+  function render(){ if(!P.clips.length) return; drawGL(); ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(glc, 0, 0, cv.width, cv.height); drawOver(ctx, cv.width, cv.height, P.mode === 'photo' ? PHOTO_T : t); }
+  const anim = () => { const c = P.clips[ci]; if(P.mode === 'photo') return false; return (c && (c.fx.grain || c.fx.leak || c.fx.vhs || c.fx.glitch || c.fx.shake)) || P.items.some(g => t >= g.at && t <= g.at + g.dur); };
+  let raf = 0; function loop(now){ raf = requestAnimationFrame(loop); if(root.hidden && !exporting) return; step(now); if(playing || dirtyF || anim()){ dirtyF = false; render(); } if(playing) syncUI(); }
+  raf = requestAnimationFrame(loop);
+
+  // ---------- الكابشن ----------
+  function drawCap(c2, g, lt, W, H, Uu){ const S = P.cap, words = String(g.text).split(/\s+/).filter(Boolean); if(!words.length) return;
+    const k = lt / g.dur, wi = Math.min(words.length - 1, Math.floor(k * words.length)), inK = clamp(lt / .18, 0, 1), sz = S.size;
+    c2.save(); c2.translate(W / 2, S.y * H); c2.scale(Uu, Uu); c2.direction = 'rtl'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.font = G.H.F(S.font, sz); c2.lineJoin = 'round';
+    const st = S.style; let text = words.join(' ');
+    if(st === 'word') text = words[wi];
+    if(st === 'type'){ const n = Math.ceil(clamp(lt / Math.max(.3, g.dur * .7), 0, 1) * text.length); text = text.slice(0, n); }
+    const lines = G.H.lines(c2, text, 900), lh = sz * 1.25, y0 = -(lines.length - 1) * lh / 2;
+    if(st === 'word' || st === 'bold' || st === 'outline'){ const sc = st === 'word' ? .7 + .3 * G.H.E.back(clamp((lt - wi * g.dur / words.length) / .16, 0, 1)) : .85 + .15 * G.H.E.back(inK); c2.scale(sc, sc); }
+    c2.globalAlpha = st === 'cinema' ? inK : 1;
+    lines.forEach((ln, i) => { const y = y0 + i * lh;
+      if(st === 'box'){ const w = c2.measureText(ln).width + sz * .7; c2.fillStyle = 'rgba(0,0,0,.78)'; G.H.rr(c2, -w / 2, y - sz * .68, w, sz * 1.36, sz * .3); c2.fill(); c2.fillStyle = S.color; c2.fillText(ln, 0, y); return; }
+      if(st === 'neon'){ c2.shadowColor = S.accent; c2.shadowBlur = sz * .5; c2.fillStyle = S.color; c2.fillText(ln, 0, y); c2.shadowBlur = sz * .2; c2.fillText(ln, 0, y); c2.shadowBlur = 0; return; }
+      if(st === 'cinema'){ c2.font = G.H.F(S.font, sz * .62); c2.shadowColor = 'rgba(0,0,0,.9)'; c2.shadowBlur = 8; c2.fillStyle = '#fff'; c2.fillText(ln, 0, y * .62); c2.shadowBlur = 0; return; }
+      if(st === 'karaoke'){ // كل كلمة بلونها: الحالية بلون التمييز
+        const ws = ln.split(' '), sp = c2.measureText(' ').width, wsW = ws.map(w => c2.measureText(w).width), tw = wsW.reduce((a, b) => a + b, 0) + sp * (ws.length - 1); let x = tw / 2; let base = 0; for(let j = 0; j < i; j++) base += lines[j].split(' ').length;
+        c2.textAlign = 'right'; ws.forEach((w, j) => { const on = base + j === wi; c2.lineWidth = sz * .16; c2.strokeStyle = '#000'; c2.strokeText(w, x, y); c2.fillStyle = on ? S.accent : S.color; c2.fillText(w, x, y); x -= wsW[j] + sp; }); c2.textAlign = 'center'; return; }
+      if(st === 'outline' || st === 'word'){ c2.lineWidth = sz * .2; c2.strokeStyle = '#000'; c2.strokeText(ln, 0, y); c2.fillStyle = st === 'word' ? S.accent : S.color; c2.fillText(ln, 0, y); return; }
+      c2.shadowColor = 'rgba(0,0,0,.6)'; c2.shadowBlur = sz * .3; c2.shadowOffsetY = sz * .06; c2.fillStyle = S.color; c2.fillText(ln, 0, y); });
+    c2.restore(); }
+  // يقسم الكلام لكابشنات ويوزعها على الوقت (الكلمة الطويلة تاخذ وقت أكثر)
+  function makeCaps(txt, per, from, to){ const ws = txt.split(/\s+/).filter(Boolean); if(!ws.length) return 0; const groups = []; for(let i = 0; i < ws.length; i += per) groups.push(ws.slice(i, i + per).join(' '));
+    const wt = groups.map(s => s.length + 4), sum = wt.reduce((a, b) => a + b, 0); let a = from; P.items = P.items.filter(x => !(x.kind === 'cap' && x.at >= from - .01 && x.at < to));
+    groups.forEach((s, i) => { const d = (to - from) * wt[i] / sum; P.items.push({id:uid(), kind:'cap', text:s, at:a, dur:d}); a += d; }); return groups.length; }
+
+  // ---------- الشكل ----------
+  let pps = 46; // بكسل لكل ثانية بالتايملاين
+  function layout(){ if(!P.clips.length) return; const r = outRatio(), w = Math.min(stage.clientWidth - 16, (stage.clientHeight - 8) * r), h = w / r; if(w < 10) return;
+    cv.style.width = w + 'px'; cv.style.height = h + 'px'; if(!exporting){ const k = Math.min(devicePixelRatio || 1, 2), pw = Math.round(w * k), ph = Math.round(h * k); if(cv.width !== pw || cv.height !== ph){ cv.width = pw; cv.height = ph; } if(glc.width !== pw || glc.height !== ph){ glc.width = pw; glc.height = ph; } } dirtyF = true; }
+  new ResizeObserver(layout).observe(stage); addEventListener('resize', layout);
+
+  // ---------- التايملاين ----------
+  let tlSet = -1, tlUser = false, tlUT = 0;
+  function renderTL(){ if(P.mode === 'photo') return; const st = starts(), half = tl.clientWidth / 2, T0 = total(); [track, laneV, laneA].forEach(e => e.style.padding = `0 ${half}px`); laneV.style.width = laneA.style.width = (T0 * pps + half * 2) + 'px';
+    const sc = selClip();
+    track.innerHTML = P.clips.map((c, i) => `<div class="ed-clip${c === sc ? ' on' : ''}${SRC[c.s].kind === 'img' ? ' im' : ''}" data-i="${i}" style="width:${Math.max(8, dur(c) * pps)}px">${c.tr !== 'none' && i ? `<em class="trm">${ic('tr')}</em>` : ''}<canvas></canvas><span>${c.sp !== 1 ? c.sp + 'x · ' : ''}${fmt(dur(c)).replace(/^00:/, '')}${c.vol === 0 ? ' · صامت' : ''}</span>${c === sc ? '<b class="hl"></b><b class="hr"></b>' : ''}</div>`).join('');
+    track.querySelectorAll('.ed-clip').forEach(el => { const c = P.clips[+el.dataset.i], s = SRC[c.s], cvs = el.querySelector('canvas'), W = Math.max(8, Math.round(dur(c) * pps)), H = 48; cvs.width = W; cvs.height = H;
+      const g = cvs.getContext('2d'); g.fillStyle = '#222'; g.fillRect(0, 0, W, H); if(!s.th.length) return; const tw = s.th[0].c.width;
+      for(let x = 0; x < W; x += tw){ const tt = c.in + (x + tw / 2) / pps * c.sp; let best = s.th[0]; for(const th of s.th) if(Math.abs(th.t - tt) < Math.abs(best.t - tt)) best = th; g.drawImage(best.c, x, 0); } });
+    const isSel = (k, id) => sel && sel.k === k && sel.id === id;
+    // العناصر اللي تتداخل بالوقت تنزل بصف ثاني
+    const ends = [], row = {}; [...P.items].sort((a, b) => (a.kind === 'cap') - (b.kind === 'cap') || a.at - b.at).forEach(g => { let r = ends.findIndex(e => e <= g.at + .01); if(r < 0){ r = ends.length; ends.push(0); } ends[r] = g.at + Math.max(g.dur, 14 / pps); row[g.id] = r; });
+    laneV.style.height = Math.max(1, ends.length) * 25 + 'px';
+    laneV.innerHTML = P.items.map(g => { const d = G.TYPES[g.type], nm = g.kind === 'cap' ? g.text : (d ? d.name : g.type); return `<div class="ed-bar-it ${g.kind === 'cap' ? 'cap' : 'gfx'}${isSel('item', g.id) ? ' on' : ''}" data-k="item" data-id="${g.id}" style="left:${half + g.at * pps}px;top:${row[g.id] * 25}px;width:${Math.max(14, g.dur * pps)}px">${esc(nm)}</div>`; }).join('');
+    laneA.innerHTML = (P.music ? `<div class="ed-bar-it mus${sel && sel.k === 'music' ? ' on' : ''}" data-k="music" style="left:${half + P.music.at * pps}px;width:${Math.max(14, Math.min(P.music.buf.duration, T0 - P.music.at) * pps)}px">${ic('music')} ${esc(P.music.name)}</div>` : '')
+      + P.sfx.map(x => `<div class="ed-bar-it sfx${isSel('sfx', x.id) ? ' on' : ''}" data-k="sfx" data-id="${x.id}" style="left:${half + x.at * pps}px">${esc(SFXN[x.name] || x.name)}</div>`).join('');
+    $('.du').textContent = fmt(T0); syncUI(); }
+  function syncUI(){ $('.tm').textContent = fmt(t); $('.pl').innerHTML = ic(playing ? 'pause' : 'play'); if(!tlUser && P.mode === 'video'){ tl.scrollLeft = t * pps; tlSet = tl.scrollLeft; } }
+  tl.addEventListener('scroll', () => { if(Math.abs(tl.scrollLeft - tlSet) < 1) return; tlUser = true; clearTimeout(tlUT); tlUT = setTimeout(() => tlUser = false, 200); if(playing) pause(); seek(tl.scrollLeft / pps); }, {passive:true});
+  $('.pl').onclick = () => playing ? pause() : play();
+  // قص المقطع من أطرافه
+  let drag = null;
+  track.addEventListener('pointerdown', e => { const h = e.target.closest('.hl,.hr'); if(!h) return; e.preventDefault(); e.stopPropagation(); pause(); const c = selClip();
+    drag = {side:h.classList.contains('hl') ? 'l' : 'r', x:e.clientX, a:c.in, b:c.out, id:e.pointerId}; try{ h.setPointerCapture(e.pointerId); }catch(_){} tl.style.overflowX = 'hidden'; });
+  track.addEventListener('pointermove', e => { if(!drag || e.pointerId !== drag.id) return; const c = selClip(), s = SRC[c.s], d = (e.clientX - drag.x) / pps * c.sp;
+    if(drag.side === 'l') c.in = clamp(drag.a + d, 0, c.out - .2); else c.out = clamp(drag.b + d, c.in + .2, s.dur);
+    const el = track.querySelector('.ed-clip.on'); if(el){ el.style.width = Math.max(8, dur(c) * pps) + 'px'; el.querySelector('span').textContent = fmt(dur(c)).replace(/^00:/, ''); }
+    if(s.kind === 'vid') s.el.currentTime = drag.side === 'l' ? c.in : c.out - .05; ci = sel.i; dirtyF = true; });
+  const dEnd = () => { if(!drag) return; drag = null; tl.style.overflowX = ''; commit(); renderTL(); seek(starts()[sel.i]); };
+  track.addEventListener('pointerup', dEnd); track.addEventListener('pointercancel', dEnd);
+  track.addEventListener('click', e => { if(e.target.closest('.hl,.hr')) return; const el = e.target.closest('.ed-clip'); if(!el) return; const i = +el.dataset.i; const was = sel && sel.k === 'clip' && sel.i === i; sel = was ? null : {k:'clip', i};
+    if(sel){ const st = starts()[i]; if(t < st || t >= st + dur(P.clips[i])){ pause(); seek(st + .01); } } renderTL(); tool(); dirtyF = true; });
+  // العناصر فوق: ضغطة تختار، وسحب يغيّر الوقت
+  let bdrag = null;
+  [laneV, laneA].forEach(lane => {
+    lane.addEventListener('pointerdown', e => { const b = e.target.closest('.ed-bar-it'); if(!b) return; const k = b.dataset.k, o = k === 'item' ? item(b.dataset.id) : k === 'sfx' ? sfxOf(b.dataset.id) : P.music; if(!o) return;
+      bdrag = {k, id:b.dataset.id, o, x:e.clientX, a:o.at, moved:false, pid:e.pointerId, el:b}; try{ b.setPointerCapture(e.pointerId); }catch(_){} });
+    lane.addEventListener('pointermove', e => { if(!bdrag || e.pointerId !== bdrag.pid) return; const dx = e.clientX - bdrag.x; if(!bdrag.moved && Math.abs(dx) < 6) return; if(!bdrag.moved){ bdrag.moved = true; pause(); tl.style.overflowX = 'hidden'; }
+      bdrag.o.at = clamp(bdrag.a + dx / pps, 0, Math.max(0, total() - .1)); bdrag.el.style.left = (tl.clientWidth / 2 + bdrag.o.at * pps) + 'px'; dirtyF = true; });
+    const end = () => { if(!bdrag) return; const b = bdrag; bdrag = null; tl.style.overflowX = '';
+      if(b.moved){ commit(); renderTL(); return; }
+      const was = sel && sel.k === b.k && (b.k === 'music' || sel.id === b.id); sel = was ? null : (b.k === 'music' ? {k:'music'} : {k:b.k, id:b.id});
+      if(sel && b.k !== 'music' && (t < b.o.at || t > b.o.at + (b.o.dur || .5))){ pause(); seek(b.o.at + .05); }
+      if(sel && b.k === 'sfx') blip(b.o.name, b.o.vol);
+      renderTL(); tool(); dirtyF = true; };
+    lane.addEventListener('pointerup', end); lane.addEventListener('pointercancel', end); });
+
+  // ---------- اللمس على الصورة: يختار ويسحب الموشن والكابشن ----------
+  let mdrag = null, pk = 0, saved = null;
+  const hitItem = (x, y) => { const tt = P.mode === 'photo' ? PHOTO_T : t; let best = null, bd = .1; for(const g of P.items){ if(tt < g.at || tt > g.at + g.dur) continue; const d = G.TYPES[g.type]; if(d && d.full) continue;
+    const gx = g.kind === 'cap' ? .5 : g.x, gy = g.kind === 'cap' ? P.cap.y : g.y, dd = Math.hypot(x - gx, (y - gy) * .7); if(dd < bd){ bd = dd; best = g; } } return best; };
+  cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, g = hitItem(x, y);
+    if(g){ if(!(sel && sel.k === 'item' && sel.id === g.id)){ sel = {k:'item', id:g.id}; renderTL(); tool(); }
+      pause(); mdrag = {g, x, y, gx:g.kind === 'cap' ? .5 : g.x, gy:g.kind === 'cap' ? P.cap.y : g.y, pid:e.pointerId}; try{ cv.setPointerCapture(e.pointerId); }catch(_){} dirtyF = true; return; }
+    clearTimeout(pk); pk = setTimeout(() => { const c = P.clips[ci]; if(!c) return; saved = {g:c.g, fx:c.fx, lut:c.lut}; c.g = zeroG(); c.fx = zeroF(); c.lut = 'none'; dirtyF = true; say('الأصل'); }, 380); });
+  cv.addEventListener('pointermove', e => { if(!mdrag || e.pointerId !== mdrag.pid) return; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    if(mdrag.g.kind === 'cap') P.cap.y = clamp(mdrag.gy + y - mdrag.y, .08, .95); else { mdrag.g.x = clamp(mdrag.gx + x - mdrag.x, 0, 1); mdrag.g.y = clamp(mdrag.gy + y - mdrag.y, 0, 1); } dirtyF = true; });
+  const cvEnd = () => { clearTimeout(pk); if(mdrag){ mdrag = null; commit(); } if(saved){ const c = P.clips[ci]; if(c) Object.assign(c, saved); saved = null; dirtyF = true; say(''); } };
+  cv.addEventListener('pointerup', cvEnd); cv.addEventListener('pointercancel', cvEnd);
+  stage.addEventListener('click', e => { if(e.target === cv) return; if(sel){ sel = null; renderTL(); tool(); dirtyF = true; } });
+
+  // ---------- الأدوات ----------
+  const MAIN_V = [['add', 'plus', 'إضافة'], ['motion', 'layers', 'موشن'], ['caps', 'cc', 'كابشن'], ['sfx', 'bolt', 'مؤثرات'], ['music', 'music', 'موسيقى'], ['ratio', 'ratio', 'المقاس'], ['adj', 'adj', 'الألوان'], ['lut', 'lut', 'LUTs'], ['fx', 'fx', 'ايفكتات'], ['tr', 'tr', 'انتقالات']];
+  const MAIN_P = [['swap', 'swap', 'تغيير الصورة'], ['adj', 'adj', 'الألوان'], ['lut', 'lut', 'LUTs'], ['fx', 'fx', 'ايفكتات'], ['ratio', 'ratio', 'القص'], ['motion', 'text', 'نص وملصقات']];
+  const CLIP = [['done', 'check', 'تم'], ['split', 'cut', 'قص'], ['speed', 'speed', 'السرعة'], ['vol', 'vol', 'الصوت'], ['mv', 'move', 'حركة'], ['adj', 'adj', 'الألوان'], ['lut', 'lut', 'LUTs'], ['fx', 'fx', 'ايفكتات'], ['tr', 'tr', 'انتقال'], ['ml', 'left', 'قدّام'], ['mr', 'right', 'ورا'], ['dup', 'copy', 'تكرار'], ['rm', 'trash', 'حذف']];
+  const ITEM = [['done', 'check', 'تم'], ['edit', 'edit', 'تعديل'], ['time', 'clock', 'التوقيت'], ['dup', 'copy', 'تكرار'], ['rm', 'trash', 'حذف']];
+  const CAPI = [['done', 'check', 'تم'], ['capedit', 'edit', 'النص'], ['capst', 'cc', 'الستايل'], ['time', 'clock', 'التوقيت'], ['rm', 'trash', 'حذف']];
+  const SFXI = [['done', 'check', 'تم'], ['sfxpick', 'bolt', 'الصوت'], ['svol', 'vol', 'العلو'], ['rm', 'trash', 'حذف']];
+  const MUSI = [['done', 'check', 'تم'], ['mvol', 'vol', 'العلو'], ['music', 'swap', 'تغيير'], ['rm', 'trash', 'حذف']];
+  let cur = '';
+  function toolList(){ if(!sel) return P.mode === 'photo' ? MAIN_P : MAIN_V; if(sel.k === 'clip') return P.mode === 'photo' ? MAIN_P : CLIP; if(sel.k === 'item'){ const g = selItem(); return g && g.kind === 'cap' ? CAPI : (P.mode === 'photo' ? ITEM.filter(x => x[0] !== 'time') : ITEM); } if(sel.k === 'sfx') return SFXI; return MUSI; }
+  function tool(){ const L = toolList(); tools.innerHTML = L.map(([k, i, n]) => `<button data-t="${k}" class="${k === cur ? 'on' : ''}">${ic(i)}<span>${n}</span></button>`).join('');
+    if(cur && !L.some(x => x[0] === cur) && !['addm', 'mvol', 'sfxpick'].includes(cur)) view(''); else if(cur) view(cur); }
+  tools.onclick = e => { const b = e.target.closest('[data-t]'); if(!b) return; const k = b.dataset.t, c = selClip();
+    if(k === 'add' || k === 'swap') return $('#fMedia').click();
+    if(k === 'music') return $('#fMusic').click();
+    if(k === 'done'){ sel = null; view(''); renderTL(); dirtyF = true; return tool(); }
+    if(sel && sel.k === 'clip'){
+      if(k === 'split'){ const st = starts()[sel.i], lt = c.in + (t - st) * c.sp; if(lt - c.in < .15 || c.out - lt < .15){ say('حرّك الخط الأبيض لمكان القص داخل المقطع'); return; }
+        pause(); const n = {...JSON.parse(JSON.stringify(c)), id:uid(), in:lt, tr:'none'}; c.out = lt; P.clips.splice(sel.i + 1, 0, n); sel.i++; commit(); renderTL(); seek(t); return say('انقص'); }
+      if(k === 'ml' || k === 'mr'){ const j = sel.i + (k === 'ml' ? -1 : 1); if(j < 0 || j >= P.clips.length) return; pause(); [P.clips[sel.i], P.clips[j]] = [P.clips[j], P.clips[sel.i]]; sel.i = j; commit(); renderTL(); return seek(starts()[j]); }
+      if(k === 'dup'){ const n = {...JSON.parse(JSON.stringify(c)), id:uid()}; P.clips.splice(sel.i + 1, 0, n); commit(); return renderTL(); }
+      if(k === 'rm'){ if(P.clips.length === 1){ say('هذا آخر مقطع'); return; } pause(); P.clips.splice(sel.i, 1); sel = null; commit(); renderTL(); seek(Math.min(t, total())); view(''); return tool(); } }
+    if(k === 'dup' && sel && sel.k === 'item'){ const g = selItem(), n = {...JSON.parse(JSON.stringify(g)), id:uid(), at:Math.min(g.at + g.dur, Math.max(0, total() - .5))}; P.items.push(n); sel = {k:'item', id:n.id}; commit(); renderTL(); seek(n.at + .05); return tool(); }
+    if(k === 'rm'){ if(sel.k === 'item') P.items = P.items.filter(x => x.id !== sel.id); else if(sel.k === 'sfx') P.sfx = P.sfx.filter(x => x.id !== sel.id); else if(sel.k === 'music'){ musicStop(); P.music = null; }
+      sel = null; commit(); renderTL(); view(''); dirtyF = true; return tool(); }
+    view(cur === k ? '' : k); };
+
+  // اللوحات: التعديل يروح للمقطع المختار، أو لكل المقاطع إذا ما فيه اختيار
+  const target = () => selClip() || P.clips[ci];
+  function setVal(fn){ const c = selClip(); (c ? [c] : P.clips).forEach(fn); dirtyF = true; cTm(); }
+  let capDraft = '', adjK = 'exp', fxK = 'grain', lutG = 'all', lutCat = 'iphone', lutBase = {}, convCo = '', gCat = '', sfxPick = 't_whoosh_soft';
+  const scope = () => P.mode === 'photo' ? '' : `<div class="ed-scope">${selClip() ? 'على هالمقطع بس' : P.clips.length > 1 ? 'على كل المقاطع · اختار مقطع من تحت عشان تعدله بروحه' : ''}</div>`;
+  const slider = (v, a, b, lab, key = '') => `<div class="ed-sl"><input type="range" min="${a}" max="${b}" value="${v}" ${key ? `data-k="${key}"` : ''}><output>${lab}</output></div>`;
+  const cats = () => { const s = new Map([['سيارتي', []]]); Object.entries(G.TYPES).forEach(([k, d]) => { if(!LIB.has(k) || HIDE_T.has(k)) return; if(P.mode === 'photo' && (d.full || d.cat === 'انتقالات')) return; if(!s.has(d.cat)) s.set(d.cat, []); s.get(d.cat).push(k); }); if(!s.get('سيارتي').length) s.delete('سيارتي'); return s; };
+  imgReady.then(() => { if(P && P.clips && P.clips.length) render(); });
+  function view(k){ cur = k; root.classList.toggle('pnl', !!k && !['time', 'sfx', 'sfxpick', 'svol', 'mvol', 'caps'].includes(k)); tools.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === k)); if(!k){ panel.hidden = true; layout(); return; }
+    const c = target(); if(!c) return; let h = '';
+    if(k === 'adj') h = scope() + `<div class="ed-chips">${ADJ.map(([n, l]) => `<button data-adj="${n}" class="${n === adjK ? 'on' : ''}${c.g[n] ? ' set' : ''}">${l}</button>`).join('')}<button data-rst="g" class="rst">تصفير</button></div>` + slider(c.g[adjK], ADJ.find(a => a[0] === adjK)[2], 100, c.g[adjK]);
+    else if(k === 'fx') h = scope() + `<div class="ed-chips">${FX.map(([n, l]) => `<button data-fx="${n}" class="${n === fxK ? 'on' : ''}${c.fx[n] ? ' set' : ''}">${l}</button>`).join('')}<button data-rst="fx" class="rst">بدون</button></div>` + slider(c.fx[fxK], 0, 100, c.fx[fxK]);
+    else if(k === 'lut') h = scope() + lutPanel(c);
+    else if(k === 'tr') h = `<div class="ed-scope">${selClip() ? (sel.i > 0 ? 'الانتقال قبل هالمقطع' : 'أول مقطع ما قبله انتقال. اختار مقطع ثاني') : P.clips.length > 1 ? 'على كل القصات بين المقاطع' : 'أضف مقطع ثاني عشان تحط انتقال'}</div><div class="ed-chips">${TRS.map(([n, l]) => `<button data-tr="${n}" class="${(selClip() ? c.tr : (P.clips[1] || c).tr) === n ? 'on' : ''}">${l}</button>`).join('')}</div><p class="ed-note">كل انتقال معاه مؤثر صوتي يناسبه.</p>`;
+    else if(k === 'speed') h = `<div class="ed-chips">${SPEEDS.map(s => `<button data-sp="${s}" class="${c.sp === s ? 'on' : ''}">${s}x</button>`).join('')}</div>`;
+    else if(k === 'vol') h = `<div class="ed-chips"><button data-mute class="${c.vol === 0 ? 'on' : ''}">كتم الصوت</button></div>` + slider(Math.round(c.vol * 100), 0, 200, Math.round(c.vol * 100) + '%', 'vol');
+    else if(k === 'mv') h = `<div class="ed-scope">حركة الكاميرا على المقطع (أحلى شي على الصور)</div><div class="ed-chips">${MOVES.map(([n, l]) => `<button data-mv="${n}" class="${c.mv === n ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    else if(k === 'ratio') h = `<div class="ed-chips">${RATIOS.map(([n, l]) => `<button data-rt="${n}" class="${P.ratio === n ? 'on' : ''}">${l}</button>`).join('')}</div><div class="ed-chips"><button data-fit="cover" class="${P.fit === 'cover' ? 'on' : ''}">ملء الإطار</button><button data-fit="contain" class="${P.fit === 'contain' ? 'on' : ''}">كامل بدون قص</button></div>`;
+    else if(k === 'motion'){ const cs = cats(); if(!gCat || !cs.has(gCat)) gCat = [...cs.keys()][0];
+      h = `<div class="ed-chips sm">${[...cs.keys()].map(n => `<button data-gc="${esc(n)}" class="${n === gCat ? 'on' : ''}">${esc(n)}</button>`).join('')}</div><div class="ed-grid">${cs.get(gCat).map(tk => { const d = G.TYPES[tk]; return `<button data-gt="${tk}"><canvas data-gth="${tk}" width="200" height="200"></canvas><span>${esc(d.name)}</span></button>`; }).join('')}</div>`; }
+    else if(k === 'edit'){ const g = selItem(); if(!g) return view(''); h = itemForm(g); }
+    else if(k === 'time'){ const g = selItem(); if(!g) return view(''); h = `<div class="ed-row"><label>يبدأ</label>${slider(Math.round(g.at * 10), 0, Math.round(total() * 10), fmt(g.at), 'at')}</div><div class="ed-row"><label>المدة</label>${slider(Math.round(g.dur * 10), 3, Math.max(30, Math.round(total() * 10)), g.dur.toFixed(1) + ' ث', 'dur')}</div><div class="ed-chips"><button data-here>يبدأ عند الخط الأبيض</button></div>`; }
+    else if(k === 'caps') h = `<div class="ed-scope">اكتب الكلام اللي ينقال بالفيديو، وأنا أقسمه وأوزعه على الوقت. بعدها تقدر تعدل كل جملة ووقتها من الشريط.</div><textarea class="ed-ta" id="capTxt" rows="4" placeholder="مثال: هلا والله، اليوم بوريكم أحلى مكان كشتة…">${esc(capDraft)}</textarea>
+        <div class="ed-row"><label>كلمات بكل جملة</label><select id="capPer">${[1, 2, 3, 4, 5, 6].map(n => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+        <div class="ed-chips"><button data-capgo="all" class="pri">وزّع على الفيديو كامل</button><button data-capgo="here">من الخط الأبيض لين النهاية</button></div>` + capStyleForm();
+    else if(k === 'capst') h = capStyleForm();
+    else if(k === 'capedit'){ const g = selItem(); h = `<textarea class="ed-ta" data-capt rows="2">${esc(g.text)}</textarea>`; }
+    else if(k === 'sfx' || k === 'sfxpick'){ const s = sel && sel.k === 'sfx' ? sfxOf(sel.id) : null;
+      h = `<div class="ed-scope">${s ? 'اضغط على صوت عشان تبدله' : 'اضغط على صوت تسمعه، وبعدها «حطه هني» يحطه عند الخط الأبيض'}</div><div class="ed-chips">${Object.entries(SFXN).map(([n, l]) => `<button data-sf="${n}" class="${(s ? s.name : sfxPick) === n ? 'on' : ''}">${l}</button>`).join('')}</div>${s ? '' : '<div class="ed-chips"><button data-sfadd class="pri">حطه هني</button></div>'}`; }
+    else if(k === 'svol'){ const s = sfxOf(sel.id); h = slider(Math.round(s.vol * 100), 0, 150, Math.round(s.vol * 100) + '%', 'svol'); }
+    else if(k === 'mvol'){ if(!P.music) return view(''); h = `<div class="ed-scope">${esc(P.music.name)} · تختفي تدريجياً آخر ثانية ونص</div>` + slider(Math.round(P.music.vol * 100), 0, 150, Math.round(P.music.vol * 100) + '%', 'mvol'); }
+    panel.innerHTML = h; panel.dataset.v = k; panel.hidden = false; layout(); if(k === 'lut') lutThumbs(); if(k === 'motion') gfxThumbs(); }
+
+  // معاينة كل قالب موشن: يترسم فوق اللقطة الحالية بنص مدته، عشان تشوفه قبل لا تختاره
+  let gJob = 0; const HIDE_T = new Set(HIDE_TYPES);
+  async function gfxThumbs(){ const job = ++gJob, W = 360, H = 640, T = 200;
+    if(P.clips.length) render(); // الكانفس ممكن انمسح لما تغيّر حجمه
+    const bg = document.createElement('canvas'); bg.width = W; bg.height = H; const b = bg.getContext('2d'); b.fillStyle = '#132B35'; b.fillRect(0, 0, W, H);
+    if(glc.width && P.clips.length){ const r = glc.width / glc.height, R = W / H; let sw = glc.width, sh = glc.height; if(r > R) sw = sh * R; else sh = sw / R; try{ b.drawImage(glc, (glc.width - sw) / 2, (glc.height - sh) / 2, sw, sh, 0, 0, W, H); }catch(e){} b.fillStyle = 'rgba(5,12,14,.25)'; b.fillRect(0, 0, W, H); }
+    const off = document.createElement('canvas'); off.width = W; off.height = H; const o = off.getContext('2d', {willReadFrequently:true});
+    const els = [...panel.querySelectorAll('canvas[data-gth]')], fonts = new Set(['Tajawal']);
+    els.forEach(el => Object.entries(G.TYPES[el.dataset.gth].def || {}).forEach(([k, v]) => { if(/font/i.test(k) && typeof v === 'string' && G.H.WEIGHTS[v]) fonts.add(v); }));
+    await Promise.all([...fonts].map(loadFont)); await imgReady;
+    for(let i = 0; i < els.length; i++){ if(job !== gJob) return; const el = els[i], g = G.make(el.dataset.gth, 0);
+      o.clearRect(0, 0, W, H); drawG(o, g, W, H, Math.min(g.dur * .55, 1.5), unit(W, H));
+      // نلقى حدود العنصر ونقرّب عليه، عشان يبان واضح بالمعاينة
+      const a = o.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1;
+      for(let y = 0; y < H; y += 2) for(let x = 0; x < W; x += 2) if(a[(y * W + x) * 4 + 3] > 16){ if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; }
+      let rx = 0, ry = 0, rw = W, rh = W; // افتراضي: مربع بالنص
+      if(x1 < 0) ry = (H - W) / 2; else { const pad = 18, bw = x1 - x0 + pad * 2, bh = y1 - y0 + pad * 2; const side = Math.min(H, Math.max(bw, bh, W * .42)); rw = Math.min(W, side); rh = side;
+        rx = clamp((x0 + x1) / 2 - rw / 2, 0, W - rw); ry = clamp((y0 + y1) / 2 - rh / 2, 0, H - rh); }
+      const k = Math.min(T / rw, T / rh), dw = rw * k, dh = rh * k, dx = (T - dw) / 2, dy = (T - dh) / 2, x = el.getContext('2d');
+      x.fillStyle = '#0b1a20'; x.fillRect(0, 0, T, T); x.drawImage(bg, rx, ry, rw, rh, dx, dy, dw, dh); x.drawImage(off, rx, ry, rw, rh, dx, dy, dw, dh);
+      if(i % 5 === 4) await new Promise(r => setTimeout(r, 0)); } }
+
+  // أقسام الـ LUTs: درون، سوني S-Log3، آيفون Log، آيفون عادي، والتحويل الأساسي لكل شركة
+  const LCATS = [['drone', 'Drone LUTs', ['dlog']], ['slog', 'Sony S-Log3', ['slog3c', 'slog3']], ['ilog', 'iPhone Log', ['applelog']], ['iphone', 'iPhone LUTs', null], ['conv', 'Log → Rec.709', null], ['mine', 'ملفاتي', null]];
+  const CAT_NOTE = {drone:'للتصوير بـ D-Log. التحويل الأساسي أول وحدة، والباقي ستايلات مبنية فوقه. إذا درونك يصور D-Log M (Mini 4 Pro، Air 3) ارفع لوت DJI الرسمي من «ملفاتي».',
+    slog:'للتصوير بـ S-Log3. اختار Cine أو Gamut3 حسب إعداد كاميرتك، وصوّر +1 إلى +2 ستوب.', ilog:'للتصوير بـ Apple Log (آيفون 15 برو وأحدث). أول وحدة تحويل نظيف، والباقي ستايلات.',
+    iphone:'للتصوير العادي من الآيفون أو أي جوال (مو Log).', conv:'التحويل الأساسي من Log كل شركة إلى Rec.709، من المعادلات الرسمية. استخدمه كبداية وبعدين عدّل الألوان.'};
+  const nameOfCv = k => { const x = CVI.find(p => p.k === k); return x ? x.n : k; };
+  function lutPanel(c){ const cat = LCATS.find(x => x[0] === lutCat) || LCATS[3]; let h = `<div class="ed-chips">${LCATS.map(([k, n]) => `<button data-lc="${k}" class="${k === lutCat ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    const item = (key, name, extra = '') => `<button class="ed-lt${c.lut === key ? ' on' : ''}" data-lut="${key}"><canvas data-th="${key}" width="64" height="80"></canvas><span>${esc(name)}</span>${extra}</button>`;
+    let note = CAT_NOTE[lutCat] || '';
+    if(lutCat === 'mine') h += `<div class="ed-luts"><button class="ed-lt imp" data-imp>${ic('up')}<span>رفع .cube</span></button>${CUBES.map(x => `<button class="ed-lt${c.lut === 'cube:' + x.id ? ' on' : ''}" data-lut="cube:${x.id}"><i class="cb">${x.n}³</i><span>${esc(x.name)}</span></button>`).join('')}</div>`, note = 'ارفع ملفات .cube من عندك (مثل لوتات DJI أو سوني الرسمية) وتنحفظ للمرة الجاية.';
+    else if(lutCat === 'conv'){ const cos = [...new Set(CVI.map(p => p.co))]; if(!cos.includes(convCo)) convCo = cos[0] || '';
+      h += `<div class="ed-chips sm">${cos.map(co => `<button data-co="${co}" class="${co === convCo ? 'on' : ''}">${co}</button>`).join('')}</div><div class="ed-luts">${item('none', 'الأصل')}${CVI.filter(p => p.co === convCo).map(p => item('cv:' + p.k, p.n)).join('')}</div>`;
+      const sel2 = CVI.find(p => 'cv:' + p.k === c.lut); if(sel2) note = sel2.n + ': ' + sel2.note; CVI.filter(p => p.co === convCo).forEach(p => loadCv(p.k)); }
+    else { const looks = Object.keys(LOOKS).filter(x => x !== 'none' && (lutG === 'all' || LOOKS[x][1] === lutG));
+      const groups = `<div class="ed-chips sm">${GROUPS.map(([g, n]) => `<button data-lg="${g}" class="${g === lutG ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+      if(!cat[2]) h += groups + `<div class="ed-luts">${item('none', 'الأصل')}${looks.map(x => item(x, LOOKS[x][0])).join('')}</div>`;
+      else { const bases = cat[2].filter(b => !CVI.length || CVI.some(p => p.k === b)), base = bases.includes(lutBase[lutCat]) ? lutBase[lutCat] : bases[0]; lutBase[lutCat] = base; loadCv(base);
+        if(bases.length > 1) h += `<div class="ed-chips sm">${bases.map(b => `<button data-lb="${b}" class="${b === base ? 'on' : ''}">${esc(nameOfCv(b))}</button>`).join('')}</div>`;
+        h += groups + `<div class="ed-luts">${item('none', 'الأصل (Log)')}${item('cv:' + base, 'Rec.709 أساسي')}${looks.map(x => item('mx:' + base + ':' + x, LOOKS[x][0])).join('')}</div>`; } }
+    // ملاحظة الستايل تطلع بس إذا المختار من هالقسم
+    const lk = c.lut.startsWith('mx:') ? c.lut.split(':')[2] : c.lut, inCat = cat[2] ? c.lut.startsWith('mx:' + lutBase[lutCat] + ':') : lutCat === 'iphone' && !!LOOKS[c.lut]; if(inCat && NOTES[lk]) note = NOTES[lk];
+    return h + (note ? `<p class="ed-note">${note}</p>` : '') + (c.lut !== 'none' ? slider(Math.round(c.lk * 100), 0, 100, Math.round(c.lk * 100) + '%') : ''); }
+  function applyTable(d, T, n){ const q = (n - 1) / 255; for(let i = 0; i < d.length; i += 4){ let fr = d[i] * q, fg = d[i + 1] * q, fb = d[i + 2] * q, ir = Math.min(n - 2, fr | 0), ig = Math.min(n - 2, fg | 0), ib = Math.min(n - 2, fb | 0); fr -= ir; fg -= ig; fb -= ib; let r = 0, g = 0, b = 0;
+      for(let z = 0; z < 2; z++) for(let y = 0; y < 2; y++) for(let x = 0; x < 2; x++){ const w = (x ? fr : 1 - fr) * (y ? fg : 1 - fg) * (z ? fb : 1 - fb), j = (((ib + z) * n + ig + y) * n + ir + x) * 3; r += T[j] * w; g += T[j + 1] * w; b += T[j + 2] * w; } d[i] = r; d[i + 1] = g; d[i + 2] = b; } }
+
+  // نموذج تعديل عنصر موشن: كل حقل من تعريف النوع
+  function field([key, label, kind, a, b, st], val){ const nm = `data-f="${key}"`;
+    if(kind === 'area') return `<div class="ed-row col"><label>${label}</label><textarea class="ed-ta" ${nm} rows="${String(val ?? '').split('\n').length + 1}">${esc(val)}</textarea></div>`;
+    if(kind === 'text') return `<div class="ed-row"><label>${label}</label><input type="text" ${nm} value="${esc(val)}"></div>`;
+    if(kind === 'num') return `<div class="ed-row"><label>${label}</label><input type="range" ${nm} min="${a}" max="${b}" step="${st || 1}" value="${val}"><output>${val}</output></div>`;
+    if(kind === 'color') return `<div class="ed-row"><label>${label}</label><input type="color" ${nm} value="${esc(val)}"></div>`;
+    if(kind === 'bool') return `<div class="ed-row"><label>${label}</label><input type="checkbox" ${nm} ${val ? 'checked' : ''}></div>`;
+    if(kind === 'FONT') return `<div class="ed-row"><label>${label}</label><select ${nm}>${FONTS.map(f => `<option ${f === val ? 'selected' : ''} style="font-family:'${f}'">${f}</option>`).join('')}</select></div>`;
+    if(kind === 'sel') return `<div class="ed-row"><label>${label}</label><select ${nm}>${Object.entries(a || {}).map(([v, l]) => `<option value="${esc(v)}" ${v == val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
+    return ''; }
+  function itemForm(g){ const d = G.TYPES[g.type]; if(!d) return ''; const p = Object.assign({}, d.def, g.p);
+    return `<div class="ed-form">${(d.fields || []).map(f => field(f, p[f[0]])).join('')}
+      ${d.full ? '' : `<div class="ed-row"><label>الحجم</label><input type="range" data-c="scale" min="0.3" max="2.5" step="0.05" value="${g.scale || 1}"><output>${(g.scale || 1).toFixed(2)}</output></div><div class="ed-row"><label>الميلان</label><input type="range" data-c="rot" min="-45" max="45" step="1" value="${g.rot || 0}"><output>${g.rot || 0}°</output></div>`}
+      ${P.mode === 'photo' ? '' : `<div class="ed-row"><label>دخول</label><select data-c="animIn">${Object.entries(G.ANIM).map(([v, l]) => `<option value="${v}" ${v === g.animIn ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="ed-row"><label>خروج</label><select data-c="animOut">${Object.entries(G.ANIM).map(([v, l]) => `<option value="${v}" ${v === g.animOut ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="ed-row"><label>الصوت</label><select data-c="sfx">${Object.entries(G.SFX).map(([v, l]) => `<option value="${v}" ${v === g.sfx ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`}
+      <p class="ed-note">اسحب العنصر على الصورة عشان تغيّر مكانه.</p></div>`; }
+  function capStyleForm(){ const S = P.cap; return `<div class="ed-sub">ستايل الكابشن</div><div class="ed-chips">${CAPS.map(([n, l]) => `<button data-cs="${n}" class="${S.style === n ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="ed-row"><label>الخط</label><select data-cf="font">${FONTS.map(f => `<option ${f === S.font ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
+      <div class="ed-row"><label>الحجم</label><input type="range" data-cf="size" min="40" max="140" value="${S.size}"><output>${S.size}</output></div>
+      <div class="ed-row"><label>لون النص</label><input type="color" data-cf="color" value="${S.color}"></div><div class="ed-row"><label>لون التمييز</label><input type="color" data-cf="accent" value="${S.accent}"></div>
+      <p class="ed-note">اسحب الكابشن على الصورة لفوق أو تحت.</p>`; }
+  let thJob = 0; async function lutThumbs(){ const job = ++thJob, c = P.clips[ci], s = c && SRC[c.s]; if(!s) return; const el = s.el; if(s.kind === 'vid' && el.readyState < 2) return; const W = 64, H = 80, b = document.createElement('canvas'); b.width = W; b.height = H; const g = b.getContext('2d', {willReadFrequently:true});
+    const va = s.w / s.h, r = W / H; let sw = s.w, sh2 = s.h; if(va > r) sw = sh2 * r; else sh2 = sw / r; g.drawImage(el, (s.w - sw) / 2, (s.h - sh2) / 2, sw, sh2, 0, 0, W, H); const src = g.getImageData(0, 0, W, H);
+    for(const cvs of panel.querySelectorAll('canvas[data-th]')){ if(job !== thJob) return; const k = cvs.dataset.th, d = new ImageData(new Uint8ClampedArray(src.data), W, H); if(k !== 'none'){ if(LOOKS[k]) gradePx(d.data, W, H, k, 1, null); else { const tb = lutTable(k); if(tb) applyTable(d.data, tb[1], tb[0]); } } cvs.getContext('2d').putImageData(d, 0, 0); await new Promise(r2 => setTimeout(r2, 0)); } }
+  const loadFont = f => document.fonts && document.fonts.load(G.H.F(f, 60), 'أبجد abc').then(() => dirtyF = true).catch(() => {});
+
+  panel.addEventListener('input', e => { const el = e.target, o = el.nextElementSibling, v = el.type === 'range' ? +el.value : el.type === 'checkbox' ? el.checked : el.value;
+    if(el.id === 'capTxt'){ capDraft = el.value; return; }
+    if(el.dataset.f){ const g = selItem(); if(!g) return; g.p[el.dataset.f] = el.type === 'range' ? v : v; if(o && o.tagName === 'OUTPUT') o.textContent = v; if(el.dataset.f === 'font') loadFont(v); dirtyF = true; return cTm(); }
+    if(el.dataset.c){ const g = selItem(); if(!g) return; g[el.dataset.c] = el.type === 'range' ? v : v; if(o && o.tagName === 'OUTPUT') o.textContent = el.dataset.c === 'rot' ? v + '°' : (+v).toFixed(2); dirtyF = true; return cTm(); }
+    if(el.dataset.cf){ P.cap[el.dataset.cf] = el.type === 'range' ? v : v; if(o && o.tagName === 'OUTPUT') o.textContent = v; if(el.dataset.cf === 'font') loadFont(v); dirtyF = true; return cTm(); }
+    if('capt' in el.dataset){ const g = selItem(); if(g){ g.text = el.value; dirtyF = true; cTm(); renderTL(); } return; }
+    if(el.type !== 'range') return; const key = el.dataset.k;
+    if(key === 'at'){ const g = selItem(); g.at = v / 10; o.textContent = fmt(g.at); seek(g.at + .05); renderTL(); return cTm(); }
+    if(key === 'dur'){ const g = selItem(); g.dur = v / 10; o.textContent = g.dur.toFixed(1) + ' ث'; dirtyF = true; renderTL(); return cTm(); }
+    if(key === 'svol'){ sfxOf(sel.id).vol = v / 100; o.textContent = v + '%'; return cTm(); }
+    if(key === 'mvol'){ P.music.vol = v / 100; o.textContent = v + '%'; if(music) music.g.gain.value = P.music.vol; return cTm(); }
+    if(cur === 'adj'){ setVal(c => c.g[adjK] = v); o.textContent = v; panel.querySelector(`[data-adj="${adjK}"]`).classList.toggle('set', !!v); }
+    else if(cur === 'fx'){ setVal(c => c.fx[fxK] = v); o.textContent = v; panel.querySelector(`[data-fx="${fxK}"]`).classList.toggle('set', !!v); }
+    else if(cur === 'lut'){ setVal(c => c.lk = v / 100); o.textContent = v + '%'; }
+    else if(key === 'vol'){ setVal(c => c.vol = v / 100); o.textContent = v + '%'; const c = P.clips[ci], s = SRC[c.s]; if(s.node) s.node.gain.value = c.vol; renderTL(); } });
+  panel.addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; const d = b.dataset, c = target();
+    if(d.adj){ adjK = d.adj; return view('adj'); } if(d.fx){ fxK = d.fx; if(!c.fx[fxK]) setVal(x => x.fx[fxK] = FX.find(f => f[0] === fxK)[2]); return view('fx'); }
+    if(d.rst){ setVal(x => { if(d.rst === 'g') x.g = zeroG(); else x.fx = zeroF(); }); return view(cur); }
+    if(d.lc){ lutCat = d.lc; return view('lut'); } if(d.lb){ lutBase[lutCat] = d.lb; return view('lut'); } if(d.co){ convCo = d.co; return view('lut'); } if(d.lg){ lutG = d.lg; return view('lut'); } if('imp' in d) return $('#fCube').click();
+    if(d.lut){ setVal(x => { x.lut = d.lut; x.lk = 1; }); return view('lut'); }
+    if(d.tr){ if(selClip()) setVal(x => x.tr = d.tr); else P.clips.forEach((x, i) => { if(i) x.tr = d.tr; }); cTm(); renderTL(); const st = starts(); const j = selClip() ? sel.i : 1; if(st[j] !== undefined && j > 0){ pause(); seek(Math.max(0, st[j] - .6)); play(); } return view('tr'); }
+    if(d.sp){ pause(); const st = starts()[sel.i]; const lt = c.in + (t - st) * c.sp; c.sp = +d.sp; commit(); renderTL(); seek(starts()[sel.i] + (lt - c.in) / c.sp); return view('speed'); }
+    if(d.mv){ c.mv = d.mv; commit(); dirtyF = true; if(P.mode === 'video'){ pause(); seek(starts()[sel ? sel.i : ci]); play(); } return view('mv'); }
+    if('mute' in d){ c.vol = c.vol === 0 ? 1 : 0; commit(); renderTL(); return view('vol'); }
+    if(d.rt){ P.ratio = d.rt; commit(); layout(); return view('ratio'); } if(d.fit){ P.fit = d.fit; commit(); dirtyF = true; return view('ratio'); }
+    if(d.gc){ gCat = d.gc; return view('motion'); }
+    if(d.gt){ const g = G.make(d.gt, P.mode === 'photo' ? 0 : t); if(P.mode === 'photo'){ g.at = 0; g.dur = 10; } else g.at = Math.min(t, Math.max(0, total() - g.dur));
+      P.items.push(g); sel = {k:'item', id:g.id}; const pf = (G.TYPES[d.gt].fields || []).find(f => f[2] === 'FONT'); loadFont(g.p.font || (pf && g.p[pf[0]]) || 'Tajawal'); loadFont('Tajawal');
+      commit(); renderTL(); tool(); if(P.mode === 'video'){ seek(g.at); play(); setTimeout(() => playing && t > g.at + Math.min(g.dur, 2.2) && pause(), 2300); } return view('edit'); }
+    if('here' in d){ const g = selItem(); g.at = Math.min(t, Math.max(0, total() - .1)); commit(); renderTL(); return view('time'); }
+    if(d.capgo){ const txt = $('#capTxt').value.trim(); if(!txt){ say('اكتب الكلام أول'); return; } const n = makeCaps(txt, +$('#capPer').value, d.capgo === 'here' ? t : 0, total()); loadFont(P.cap.font); commit(); renderTL(); say(`سويت ${n} كابشن`); seek(d.capgo === 'here' ? t : 0); dirtyF = true; return; }
+    if(d.cs){ P.cap.style = d.cs; commit(); dirtyF = true; return view(cur); }
+    if(d.sf){ const s = sel && sel.k === 'sfx' ? sfxOf(sel.id) : null; if(s){ s.name = d.sf; commit(); renderTL(); } else sfxPick = d.sf; blip(d.sf, .8); return view(cur); }
+    if('sfadd' in d){ const s = {id:uid(), name:sfxPick, at:t, vol:.8}; P.sfx.push(s); commit(); renderTL(); say('انضاف ' + SFXN[sfxPick]); return; } });
+
+  // ---------- الشريط اللي فوق ----------
+  $('.ed-top').onclick = e => { const b = e.target.closest('[data-a]'); if(!b) return; const a = b.dataset.a;
+    if(a === 'undo') undo(); else if(a === 'exit') opts.onExit && opts.onExit(); else if(a === 'save') P.mode === 'photo' ? exportPhoto() : exportVid(); };
+  let sT = 0; function say(m){ clearTimeout(sT); hint.textContent = m; hint.hidden = !m; if(m && m !== 'الأصل') sT = setTimeout(() => hint.hidden = true, 2600); }
+
+  // ---------- التصدير ----------
+  let exporting = false;
+  function pickMime(){ const L = ['video/mp4;codecs=avc3.640028,mp4a.40.2', 'video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
+    return window.MediaRecorder ? L.find(m => MediaRecorder.isTypeSupported(m)) || '' : null; }
+  function sheet(html){ const o = document.createElement('div'); o.className = 'ed-out'; o.innerHTML = html; document.body.append(o); return o; }
+  function done(o, blob, name, info, isVid){ const url = URL.createObjectURL(blob), file = new File([blob], name, {type:blob.type}), can = navigator.canShare && navigator.canShare({files:[file]});
+    o.innerHTML = `${isVid ? `<video src="${url}" controls playsinline></video>` : `<img src="${url}" alt="">`}<p>${info}${can ? `<br>اضغط حفظ، وبعدها اختار «حفظ ${isVid ? 'الفيديو' : 'الصورة'}»` : ''}</p><div><button class="no">رجوع</button><button class="ok">${can ? 'حفظ أو مشاركة' : 'تنزيل'}</button></div>`;
+    o.querySelector('.no').onclick = () => { o.remove(); URL.revokeObjectURL(url); };
+    o.querySelector('.ok').onclick = () => { if(can) navigator.share({files:[file]}).catch(() => {}); else { const a = document.createElement('a'); a.href = url; a.download = name; a.click(); } }; }
+  function askQuality(){ return new Promise(res => { const o = sheet(`<b>جودة التصدير</b><p>الـ 4K أوضح بس ياخذ وقت ومساحة أكثر</p><div class="col"><button data-q="1080" class="ok">1080p (أسرع)</button><button data-q="2160">4K</button><button data-q="0" class="no">إلغاء</button></div>`);
+    o.onclick = e => { const b = e.target.closest('[data-q]'); if(!b) return; o.remove(); res(+b.dataset.q); }; }); }
+  async function exportVid(){ if(exporting || !P.clips.length) return; const mime = pickMime(); if(mime === null || !cv.captureStream){ say('جهازك ما يدعم تصدير الفيديو من المتصفح'); return; }
+    const q = await askQuality(); if(!q) return;
+    pause(); sel = null; view(''); tool(); renderTL(); audio(); Object.values(SRC).forEach(hookAudio); if(actx && actx.state === 'suspended') await actx.resume();
+    await Promise.all(cues().map(c => sfxBuf(c.n)));
+    const r = outRatio(), L = q === 2160 ? 3840 : 1920, W = r >= 1 ? L : Math.round(L * r / 2) * 2, H = r >= 1 ? Math.round(L / r / 2) * 2 : L, T0 = total();
+    const o = sheet(`<b>جاري التصدير…</b><p>${W}×${H} · ${fmt(T0)}<br>خل الشاشة مفتوحة لين يخلص</p><i><s></s></i><div><button class="no">إلغاء</button></div>`);
+    exporting = true; cv.width = glc.width = W; cv.height = glc.height = H; dirtyF = true;
+    const vs = cv.captureStream(30), dest = actx ? actx.createMediaStreamDestination() : null; if(dest) master.connect(dest);
+    const ms = new MediaStream([...vs.getVideoTracks(), ...(dest ? dest.stream.getAudioTracks() : [])]), chunks = [], bps = q === 2160 ? 45e6 : 16e6;
+    let rec; try{ rec = new MediaRecorder(ms, mime ? {mimeType:mime, videoBitsPerSecond:bps, audioBitsPerSecond:192e3} : {videoBitsPerSecond:bps}); }catch(e){ rec = new MediaRecorder(ms); }
+    let cancel = false; const fin = () => { exporting = false; onEnd = null; clearInterval(pi); if(dest) try{ master.disconnect(dest); }catch(e){} vs.getTracks().forEach(x => x.stop()); layout(); };
+    rec.ondataavailable = e => e.data && e.data.size && chunks.push(e.data);
+    rec.onstop = () => { fin(); if(cancel){ o.remove(); return; } const type = (rec.mimeType || mime || 'video/mp4').split(';')[0], ext = /mp4/.test(type) ? 'mp4' : 'webm', blob = new Blob(chunks, {type});
+      done(o, blob, 'laqta-' + Date.now().toString(36) + '.' + ext, `${W}×${H} · ${(blob.size / 1048576).toFixed(1)} ميقا`, true); };
+    o.querySelector('.no').onclick = () => { cancel = true; pause(); try{ rec.stop(); }catch(e){ fin(); o.remove(); } };
+    const pi = setInterval(() => { const s = o.querySelector('s'); if(s) s.style.width = (t / T0 * 100).toFixed(1) + '%'; }, 200);
+    seek(0); await new Promise(r2 => setTimeout(r2, 350)); render(); rec.start(500); onEnd = () => setTimeout(() => { try{ rec.stop(); }catch(e){} }, 150); play(); }
+  async function exportPhoto(){ if(!P.clips.length || exporting) return; const s = SRC[P.clips[0].s], r = outRatio(), big = Math.min(4096, Math.max(s.w, s.h));
+    // نصدّر بدقة الصورة الأصلية بدون تكبير: القص ياخذ أكبر مساحة تطلع من الصورة
+    let W, H; if(P.fit === 'cover'){ if(r > s.w / s.h){ W = s.w; H = Math.round(s.w / r); } else { H = s.h; W = Math.round(s.h * r); } } else if(r >= 1){ W = big; H = Math.round(big / r); } else { H = big; W = Math.round(big * r); }
+    const k = Math.min(1, 4096 / Math.max(W, H)); W = Math.round(W * k); H = Math.round(H * k);
+    exporting = true; sel = null; view(''); tool(); const ow = cv.width, oh = cv.height; cv.width = glc.width = W; cv.height = glc.height = H; render();
+    const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', .94)); cv.width = glc.width = ow; cv.height = glc.height = oh; exporting = false; dirtyF = true;
+    if(!blob){ say('ما قدرت أصدّر الصورة'); return; } done(sheet(''), blob, 'laqta-' + Date.now().toString(36) + '.jpg', `${W}×${H} · ${(blob.size / 1048576).toFixed(1)} ميقا`, false); }
+
+  // ---------- فتح وإغلاق ----------
+  function wipe(){ pause(); Object.values(SRC).forEach(s => { if(s.kind === 'vid'){ s.el.removeAttribute('src'); s.el.load(); s.el.remove(); } URL.revokeObjectURL(s.url); delete SRC[s.id]; });
+    Object.assign(P, {clips:[], items:[], sfx:[], ratio:'orig', fit:'cover', music:null}); sel = null; t = 0; hist.length = 0; last = ''; $('[data-a="undo"]').disabled = true; panel.hidden = true; cur = ''; texSrc = null; }
+  async function open(mode, files){ wipe(); P.mode = mode; root.dataset.mode = mode; $('.ed-title').textContent = mode === 'photo' ? 'تعديل صورة' : 'مونتاج'; root.hidden = false;
+    const ok = await addFiles(files); if(ok === false || !P.clips.length){ root.hidden = true; return false; } layout(); tool(); renderTL(); loadFont('Tajawal'); return true; }
+  return {open, close(){ pause(); root.hidden = true; }, hasWork:() => P.clips.length > 0};
+}

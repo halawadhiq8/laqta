@@ -1,0 +1,100 @@
+[
+ {
+  "k": "slog3c",
+  "co": "Sony",
+  "n": "S-Log3 · S-Gamut3.Cine",
+  "note": "الإعداد الأشهر بكاميرات سوني (A7، FX3، FX30، ZV-E1). صوّر +1 إلى +2 ستوب.",
+  "grey": 0.411
+ },
+ {
+  "k": "slog3",
+  "co": "Sony",
+  "n": "S-Log3 · S-Gamut3",
+  "note": "إذا اخترت S-Gamut3 بدل Cine بالكاميرا.",
+  "grey": 0.411
+ },
+ {
+  "k": "slog2",
+  "co": "Sony",
+  "n": "S-Log2 · S-Gamut",
+  "note": "كاميرات سوني الأقدم.",
+  "grey": 0.34
+ },
+ {
+  "k": "applelog",
+  "co": "Apple",
+  "n": "Apple Log",
+  "note": "آيفون 15 برو و16 برو وأحدث لما تصوّر ProRes Log أو Log.",
+  "grey": 0.488
+ },
+ {
+  "k": "dlog",
+  "co": "DJI",
+  "n": "D-Log · D-Gamut",
+  "note": "درونات DJI بـ D-Log الكامل (Mavic 3، Inspire، Air 3S) وكاميرات Ronin/Osmo.",
+  "grey": 0.399
+ },
+ {
+  "k": "clog3",
+  "co": "Canon",
+  "n": "Canon Log 3 · Cinema Gamut",
+  "note": "كانون R5، R6، C70، C300.",
+  "grey": 0.343
+ },
+ {
+  "k": "clog2",
+  "co": "Canon",
+  "n": "Canon Log 2 · Cinema Gamut",
+  "note": "كانون سينما بمدى ديناميكي أعلى.",
+  "grey": 0.398
+ },
+ {
+  "k": "vlog",
+  "co": "Panasonic",
+  "n": "V-Log · V-Gamut",
+  "note": "باناسونيك GH5، GH6، S5، S1H.",
+  "grey": 0.423
+ },
+ {
+  "k": "flog",
+  "co": "Fujifilm",
+  "n": "F-Log · F-Gamut",
+  "note": "فوجي X-T4، X-H2 وغيرها.",
+  "grey": 0.459
+ },
+ {
+  "k": "flog2",
+  "co": "Fujifilm",
+  "n": "F-Log2 · F-Gamut",
+  "note": "فوجي X-H2S، X-T5 (مدى أوسع من F-Log).",
+  "grey": 0.391
+ },
+ {
+  "k": "nlog",
+  "co": "Nikon",
+  "n": "N-Log · N-Gamut",
+  "note": "نيكون Z6، Z8، Z9، Zf.",
+  "grey": 0.364
+ },
+ {
+  "k": "llog",
+  "co": "Leica",
+  "n": "L-Log · Rec.2020",
+  "note": "لايكا SL2، SL3، Q3.",
+  "grey": 0.435
+ },
+ {
+  "k": "protune",
+  "co": "GoPro",
+  "n": "Protune Flat · Native",
+  "note": "قوبرو بوضع Flat / Log.",
+  "grey": 0.646
+ },
+ {
+  "k": "logc3",
+  "co": "ARRI",
+  "n": "LogC3 · Wide Gamut 3",
+  "note": "كاميرات آري ALEXA.",
+  "grey": 0.391
+ }
+]

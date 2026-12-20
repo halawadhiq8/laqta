@@ -83,13 +83,9 @@ const SFXN = {}; // انشالت كل الأصوات القديمة. المكت�
 // مكتبة المؤثرات الصوتية (١٠ أقسام) من sfx/lib.json
 const SLIB = await fetch('sfx/lib.json').then(r => r.json()).catch(() => ({cats:[], items:[]}));
 const SY = {}, SG = {}; SLIB.items.forEach(x => { SFXN[x.k] = x.n; SY[x.k] = x.s || 0; SG[x.k] = x.g || 1; });
-// أسماء الأصوات القديمة حق الموشن والانتقالات → أصوات حقيقية من المكتبة
-const ALIAS = {pop:'k_pop_medium_in', click:'k_click_tap_medium', ding:'k_tone_ding_mid', impact:'k_impact_medium_firm', riser:'k_riser_1s_soft',
-  swipe:'k_swipe_fast_soft', whoosh:'k_whoosh_medium_medium', t_flash:'k_shimmer_short_bright', t_whoosh_soft:'k_whoosh_medium_soft', t_air:'k_whoosh_slow_soft',
-  t_whip:'k_whoosh_fast_hard', t_whoosh_hard:'k_whoosh_medium_hard', t_glitch:'k_digital_glitch_clear', t_punch:'k_impact_light_hard'};
-const sfxKey = n => ALIAS[n] || n;
+// ما في أصوات تلقائية: كل صوت بالفيديو انت اللي تختاره من مكتبة SFX
 export const SFX_COUNT = SLIB.items.length;
-const sfxOpts = cur => `<option value="none" ${cur === 'none' ? 'selected' : ''}>بدون</option><option value="auto" ${cur === 'auto' ? 'selected' : ''}>تلقائي</option>` + SLIB.cats.map(([c, n]) => `<optgroup label="${n}">${SLIB.items.filter(x => x.c === c).map(x => `<option value="${x.k}" ${x.k === cur ? 'selected' : ''}>${x.n}</option>`).join('')}</optgroup>`).join('');
+const sfxOpts = cur => `<option value="none" ${cur === 'none' ? 'selected' : ''}>بدون</option>` + SLIB.cats.map(([c, n]) => `<optgroup label="${n}">${SLIB.items.filter(x => x.c === c).map(x => `<option value="${x.k}" ${x.k === cur ? 'selected' : ''}>${x.n}</option>`).join('')}</optgroup>`).join('');
 const SKIP_CATS = new Set(['شعاري وصوري']);
 const FONTS = Object.keys(G.H.WEIGHTS).filter(f => !/Nastaliq/.test(f));
 // ستايلات الكابشن
@@ -284,9 +280,8 @@ export function createEditor(root, opts){
   async function blip(name, vol, when){ const b = await sfxBuf(name); if(!b || !actx) return; const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = b; g.gain.value = vol * (SG[name] || 1); s.connect(g); g.connect(master); s.start(when || 0); }
   // كل المؤثرات اللي لازم تشتغل: اللي حطها المستخدم + صوت الموشن + صوت الانتقالات
   function cues(){ const out = P.sfx.map(x => ({t:Math.max(0, x.at - (SY[x.name] || 0)), n:x.name, v:x.vol}));
-    P.items.forEach(g => { if(g.kind === 'cap') return; const n = sfxKey(G.sfxOf(g)); if(n && SFXN[n]) out.push({t:Math.max(0, g.at - (SY[n] || 0)), n, v:g.sfxVol ?? .6}); });
-    const st = starts(); P.clips.forEach((c, i) => { if(!i || c.tr === 'none' || c.trSfx === false) return; const n = sfxKey(TRS.find(x => x[0] === c.tr)[3]); if(n && SFXN[n]) out.push({t:Math.max(0, st[i] - (SY[n] || .2)), n, v:.55}); });
-    return out; }
+    P.items.forEach(g => { if(g.kind === 'cap') return; const n = g.sfx; if(n && SY[n] !== undefined) out.push({t:Math.max(0, g.at - (SY[n] || 0)), n, v:g.sfxVol ?? .6}); });
+        return out; }
   let music = null;
   function musicStart(){ musicStop(); const m = P.music; if(!m || !actx) return; const off = t - m.at; if(off >= m.buf.duration) return;
     const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = m.buf; s.connect(g); g.connect(master); const now = actx.currentTime, T0 = total();
@@ -582,7 +577,7 @@ export function createEditor(root, opts){
       ${d.full ? '' : `<div class="ed-row"><label>الحجم</label><input type="range" data-c="scale" min="0.3" max="2.5" step="0.05" value="${g.scale || 1}"><output>${(g.scale || 1).toFixed(2)}</output></div><div class="ed-row"><label>الميلان</label><input type="range" data-c="rot" min="-45" max="45" step="1" value="${g.rot || 0}"><output>${g.rot || 0}°</output></div>`}
       ${P.mode === 'photo' ? '' : `<div class="ed-row"><label>دخول</label><select data-c="animIn">${Object.entries(G.ANIM).map(([v, l]) => `<option value="${v}" ${v === g.animIn ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="ed-row"><label>خروج</label><select data-c="animOut">${Object.entries(G.ANIM).map(([v, l]) => `<option value="${v}" ${v === g.animOut ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-      ${SLIB.items.length ? `<div class="ed-row"><label>الصوت</label><select data-c="sfx">${sfxOpts(g.sfx || 'auto')}</select></div>` : ''}`}
+      ${SLIB.items.length ? `<div class="ed-row"><label>الصوت</label><select data-c="sfx">${sfxOpts(SY[g.sfx] !== undefined ? g.sfx : 'none')}</select></div>` : ''}`}
       <p class="ed-note">اسحب العنصر على الصورة عشان تغيّر مكانه.</p></div>`; }
   function capStyleForm(){ const S = P.cap; return `<div class="ed-sub">ستايل الكابشن</div><div class="ed-chips">${CAPS.map(([n, l]) => `<button data-cs="${n}" class="${S.style === n ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="ed-row"><label>الخط</label><select data-cf="font">${FONTS.map(f => `<option ${f === S.font ? 'selected' : ''}>${f}</option>`).join('')}</select></div>

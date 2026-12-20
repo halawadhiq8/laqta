@@ -82,7 +82,12 @@ const MOVES = [['none', 'ثابت'], ['in', 'زوم للداخل'], ['out', 'ز�
 const SFXN = {}; // انشالت كل الأصوات القديمة. المكتبة الجديدة تنقرى من sfx/lib.json
 // مكتبة المؤثرات الصوتية (١٠ أقسام) من sfx/lib.json
 const SLIB = await fetch('sfx/lib.json').then(r => r.json()).catch(() => ({cats:[], items:[]}));
-SLIB.items.forEach(x => { SFXN[x.k] = x.n; });
+const SY = {}, SG = {}; SLIB.items.forEach(x => { SFXN[x.k] = x.n; SY[x.k] = x.s || 0; SG[x.k] = x.g || 1; });
+// أسماء الأصوات القديمة حق الموشن والانتقالات → أصوات حقيقية من المكتبة
+const ALIAS = {pop:'k_pop_medium_in', click:'k_click_tap_medium', ding:'k_tone_ding_mid', impact:'k_impact_medium_firm', riser:'k_riser_1s_soft',
+  swipe:'k_swipe_fast_soft', whoosh:'k_whoosh_medium_medium', t_flash:'k_shimmer_short_bright', t_whoosh_soft:'k_whoosh_medium_soft', t_air:'k_whoosh_slow_soft',
+  t_whip:'k_whoosh_fast_hard', t_whoosh_hard:'k_whoosh_medium_hard', t_glitch:'k_digital_glitch_clear', t_punch:'k_impact_light_hard'};
+const sfxKey = n => ALIAS[n] || n;
 export const SFX_COUNT = SLIB.items.length;
 const sfxOpts = cur => `<option value="none" ${cur === 'none' ? 'selected' : ''}>بدون</option><option value="auto" ${cur === 'auto' ? 'selected' : ''}>تلقائي</option>` + SLIB.cats.map(([c, n]) => `<optgroup label="${n}">${SLIB.items.filter(x => x.c === c).map(x => `<option value="${x.k}" ${x.k === cur ? 'selected' : ''}>${x.n}</option>`).join('')}</optgroup>`).join('');
 const SKIP_CATS = new Set(['شعاري وصوري']);
@@ -276,11 +281,11 @@ export function createEditor(root, opts){
   function audio(){ if(actx) return; try{ actx = new (window.AudioContext || window.webkitAudioContext)(); master = actx.createGain(); master.connect(actx.destination); Object.values(SRC).forEach(hookAudio); }catch(e){ actx = null; } }
   function hookAudio(s){ if(!actx || s.node || s.kind !== 'vid') return; try{ s.node = actx.createGain(); actx.createMediaElementSource(s.el).connect(s.node); s.node.connect(master); }catch(e){} }
   async function sfxBuf(name){ if(SB[name]) return SB[name]; audio(); if(!actx) return null; SB[name] = fetch('sfx/' + name + '.m4a').then(r => r.arrayBuffer()).then(a => actx.decodeAudioData(a)).catch(() => null); return SB[name]; }
-  async function blip(name, vol, when){ const b = await sfxBuf(name); if(!b || !actx) return; const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g); g.connect(master); s.start(when || 0); }
+  async function blip(name, vol, when){ const b = await sfxBuf(name); if(!b || !actx) return; const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = b; g.gain.value = vol * (SG[name] || 1); s.connect(g); g.connect(master); s.start(when || 0); }
   // كل المؤثرات اللي لازم تشتغل: اللي حطها المستخدم + صوت الموشن + صوت الانتقالات
-  function cues(){ const out = P.sfx.map(x => ({t:x.at, n:x.name, v:x.vol}));
-    P.items.forEach(g => { if(g.kind === 'cap') return; const n = G.sfxOf(g); if(n && SFXN[n]) out.push({t:Math.max(0, /riser/.test(n) ? g.at - .9 : g.at - .02), n, v:g.sfxVol ?? .6}); });
-    const st = starts(); P.clips.forEach((c, i) => { if(!i || c.tr === 'none' || c.trSfx === false) return; const n = TRS.find(x => x[0] === c.tr)[3]; if(n && SFXN[n]) out.push({t:Math.max(0, st[i] - .2), n, v:.55}); });
+  function cues(){ const out = P.sfx.map(x => ({t:Math.max(0, x.at - (SY[x.name] || 0)), n:x.name, v:x.vol}));
+    P.items.forEach(g => { if(g.kind === 'cap') return; const n = sfxKey(G.sfxOf(g)); if(n && SFXN[n]) out.push({t:Math.max(0, g.at - (SY[n] || 0)), n, v:g.sfxVol ?? .6}); });
+    const st = starts(); P.clips.forEach((c, i) => { if(!i || c.tr === 'none' || c.trSfx === false) return; const n = sfxKey(TRS.find(x => x[0] === c.tr)[3]); if(n && SFXN[n]) out.push({t:Math.max(0, st[i] - (SY[n] || .2)), n, v:.55}); });
     return out; }
   let music = null;
   function musicStart(){ musicStop(); const m = P.music; if(!m || !actx) return; const off = t - m.at; if(off >= m.buf.duration) return;
@@ -296,7 +301,7 @@ export function createEditor(root, opts){
   function startClip(i, lt){ const c = P.clips[i], s = SRC[c.s]; ci = i; Object.values(SRC).forEach(o => { if(o !== s && o.kind === 'vid' && !o.el.paused) o.el.pause(); });
     if(s.kind !== 'vid') return; s.el.playbackRate = c.sp; if(s.node) s.node.gain.value = c.vol; else s.el.volume = Math.min(1, c.vol); if(Math.abs(s.el.currentTime - lt) > .05) s.el.currentTime = lt; const p = s.el.play(); if(p) p.catch(() => {}); }
   function play(){ if(!P.clips.length || P.mode === 'photo') return; audio(); Object.values(SRC).forEach(hookAudio); if(actx && actx.state === 'suspended') actx.resume();
-    prime(); if(t >= total() - .05) t = 0; playing = true; lastNow = performance.now(); prevT = t - .001; const [i, st] = at(t), c = P.clips[i]; startClip(i, c.in + (t - st) * c.sp); musicStart(); syncUI(); }
+    prime(); if(t >= total() - .05) t = 0; playing = true; lastNow = performance.now(); prevT = t - .12; /* الأصوات اللي تبدأ قبل اللحظة بشوي ما تفوت */ const [i, st] = at(t), c = P.clips[i]; startClip(i, c.in + (t - st) * c.sp); musicStart(); syncUI(); }
   // الآيفون ما يشغّل فيديو بصوت إلا من ضغطة: أول ضغطة تشغيل نفتح فيها كل المقاطع بصوت مكتوم وبعدين نوقفها
   function prime(){ Object.values(SRC).forEach(s => { if(s.ok || s.kind !== 'vid') return; s.ok = 1; const g = s.node && s.node.gain.value; if(s.node) s.node.gain.value = 0; else s.el.muted = true;
       const p = s.el.play(), back = () => { if(!(playing && P.clips[ci] && P.clips[ci].s === s.id)) s.el.pause(); if(s.node) s.node.gain.value = g; else s.el.muted = false; }; if(p) p.then(back, back); else back(); }); }

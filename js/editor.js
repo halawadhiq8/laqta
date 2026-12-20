@@ -373,7 +373,7 @@ export function createEditor(root, opts){
   // ---------- الشكل ----------
   let pps = 46; // بكسل لكل ثانية بالتايملاين
   function layout(){ if(!P.clips.length) return; const r = outRatio(), w = Math.min(stage.clientWidth - 16, (stage.clientHeight - 8) * r), h = w / r; if(w < 10) return;
-    cv.style.width = under.style.width = w + 'px'; cv.style.height = under.style.height = h + 'px'; if(!exporting){ const k = Math.min(devicePixelRatio || 1, matchMedia('(pointer:coarse)').matches ? 1.5 : 2), pw = Math.round(w * k), ph = Math.round(h * k); if(cv.width !== pw || cv.height !== ph){ cv.width = pw; cv.height = ph; } if(glc.width !== pw || glc.height !== ph){ glc.width = pw; glc.height = ph; } } dirtyF = true; }
+    cv.style.width = under.style.width = w + 'px'; cv.style.height = under.style.height = h + 'px'; if(!exporting){ const k = Math.min(devicePixelRatio || 1, 2), pw = Math.round(w * k), ph = Math.round(h * k); if(cv.width !== pw || cv.height !== ph){ cv.width = pw; cv.height = ph; } if(glc.width !== pw || glc.height !== ph){ glc.width = pw; glc.height = ph; } } dirtyF = true; }
   new ResizeObserver(layout).observe(stage); addEventListener('resize', layout);
 
   // ---------- التايملاين ----------

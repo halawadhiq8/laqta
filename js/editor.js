@@ -584,7 +584,7 @@ export function createEditor(root, opts){
     else if(cur === 'lut'){ setVal(c => c.lk = v / 100); o.textContent = v + '%'; }
     else if(key === 'vol'){ setVal(c => c.vol = v / 100); o.textContent = v + '%'; const c = P.clips[ci], s = SRC[c.s]; if(s.node) s.node.gain.value = c.vol; renderTL(); } });
   panel.addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; const d = b.dataset, c = target();
-    if(d.adj){ adjK = d.adj; return view('adj'); } if(d.fx){ fxK = d.fx; if(!c.fx[fxK]) setVal(x => x.fx[fxK] = FX.find(f => f[0] === fxK)[2]); return view('fx'); }
+    if(d.adj){ adjK = d.adj; return view('adj'); } if(d.fx){ fxK = d.fx; const on = !!c.fx[fxK], def = FX.find(f => f[0] === fxK)[2]; setVal(x => x.fx[fxK] = on ? 0 : def); return view('fx'); } // ضغطة تختار، وضغطة ثانية تلغي
     if(d.rst){ setVal(x => { if(d.rst === 'g') x.g = zeroG(); else x.fx = zeroF(); }); return view(cur); }
     if(d.lc){ lutCat = d.lc; return view('lut'); } if(d.lb){ lutBase[lutCat] = d.lb; return view('lut'); } if(d.co){ convCo = d.co; return view('lut'); } if(d.lg){ lutG = d.lg; return view('lut'); } if('imp' in d) return $('#fCube').click();
     if(d.lut){ setVal(x => { x.lut = d.lut; x.lk = 1; }); return view('lut'); }

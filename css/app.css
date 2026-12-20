@@ -231,3 +231,76 @@ input[type=range]::-moz-range-track{height:4px;background:var(--c3)}
 .ed-sfl button svg{width:15px;height:15px;flex:none;opacity:.6}
 .ed-sfl button.on{border-color:var(--c6);background:rgba(233,147,32,.14)}
 .ed-sfl button.on svg{opacity:1;color:var(--c6)}
+
+/* ================================================================
+   نظام تصميم واحد — كل الشاشات تمشي على نفس المقاسات
+   زوايا: 12 للعناصر الصغيرة، 18 للبطاقات والصورة، 26 للحاويات، وكبسولة للأزرار
+   اختيار: البرتقالي دايماً هو "هذا المختار"
+   ================================================================ */
+:root{--r-s:12px;--r-m:18px;--r-l:26px;--pad:20px;--on:var(--c6);--on-bg:rgba(233,147,32,.16);--ring-off:rgba(255,255,255,.14)}
+.ed-bar,.ed-clip span,.ed-sl output,.ed-row output{font-family:var(--f);font-variant-numeric:tabular-nums}
+
+/* ---- الرئيسية ---- */
+.home{gap:28px;padding-left:var(--pad);padding-right:var(--pad)}
+.pill-tag{height:34px;font-size:12px}
+.hm-hero p{font-size:13px}
+.glass-card,.dark-card,.hm-stats{border-radius:var(--r-l)}
+.glass-card{padding:20px;min-height:340px}
+.glass-card .btn-orb{position:relative;margin-top:10px}
+.btn-orb span{height:48px;font-size:13.5px}
+.btn-orb i{width:48px;height:48px;box-shadow:0 0 0 4px rgba(19,43,53,.9)}
+.hm-stats{padding:20px}
+.hm-stats div{gap:4px}
+.hm-stats span{font-size:11px;white-space:nowrap}
+.hm-kit{display:flex;flex-direction:column;align-items:stretch;gap:16px}
+.hm-kit h2{margin:0;font-size:22px;font-weight:300;line-height:1.35}
+/* نفس شريط أدوات المحرر بالضبط */
+.rail{flex-direction:row;justify-content:space-between;gap:0;padding:10px 8px;border-radius:var(--r-l)}
+.ring{--s:44px;margin:0 0 18px;background:var(--ring-off)}
+.ring::before{inset:3px}
+.ring i svg{width:18px;height:18px}
+.ring span{font-size:10.5px;bottom:-19px}
+.ring.on{background:var(--on)}.ring.on span{color:var(--on)}
+.rail .ring{flex:1 1 0;max-width:44px;margin-left:auto;margin-right:auto}
+
+/* ---- المحرر: نفس الهوامش والزوايا ---- */
+.ed-stage>canvas,.ed-under{border-radius:var(--r-m)}
+.ed-bar button{width:40px;height:40px}
+.ed-tlw{margin:0 10px;border-radius:var(--r-m)}
+.ed-clip,.ed-clip canvas{border-radius:8px}
+.ed-panel{margin:8px 10px 0;border-radius:var(--r-l);padding:12px}
+.ed-tools{margin:8px 10px calc(8px + env(safe-area-inset-bottom));border-radius:var(--r-l)}
+.ed-tools button{border-radius:var(--r-m)}
+.ed-tools button.on{background:none}
+/* حلقات الأدوات: كلها نفس الشكل، والمختارة برتقالي كامل */
+.ed-tools .rg{background:var(--ring-off)}
+.ed-tools button.on .rg{background:var(--on)}
+.ed-tools button span{color:rgba(238,243,242,.6)}
+.ed-tools button.on span{color:var(--on)}
+
+/* نصوص اللوحة: سطر توضيح واحد بنفس المقاس */
+.ed-scope,.ed-note,.ed-sub{font-size:11.5px;margin:0 2px 10px;line-height:1.7}
+.ed-sub{color:var(--c4);margin-top:12px}
+
+/* الأزرار الصغيرة: مستوى أول (أقسام) ومستوى ثاني (مجموعات) */
+.ed-chips{gap:6px;padding-bottom:10px}
+.ed-chips button{height:34px;padding:0 15px;font-size:12px;border-color:var(--line);background:rgba(5,12,14,.35)}
+.ed-chips button.on{background:var(--on);border-color:var(--on);color:#1b0d05;font-weight:600}
+.ed-chips.sm button{height:28px;padding:0 11px;font-size:11px;background:none;border-color:transparent;color:var(--mut)}
+.ed-chips.sm button.on{background:var(--on-bg);border-color:rgba(233,147,32,.5);color:var(--on);font-weight:500}
+.ed-chips button.pri{background:var(--on);border-color:var(--on)}
+
+/* المصغرات واللستات: نفس الزوايا ونفس علامة الاختيار */
+.ed-lt canvas,.ed-lt .cb,.ed-lt.imp svg{border-radius:var(--r-s)}
+.ed-lt.on span{color:var(--on)}
+.ed-grid button{border-radius:var(--r-m);padding:6px 6px 8px}
+.ed-grid canvas{border-radius:var(--r-s)}
+.ed-grid button.on,.ed-sfl button.on{border-color:var(--on);background:var(--on-bg);box-shadow:none}
+.ed-sfl button{border-radius:var(--r-s)}
+.ed-row input[type=text],.ed-row select,.ed-ta{border-radius:var(--r-s)}
+.ed-out video,.ed-out img{border-radius:var(--r-m)}
+@media (min-width:900px){
+  .ed-tlw{margin:0 10px 12px}
+  .ed-tools{margin:8px 10px 0 12px}
+  .ed-panel{margin:8px 10px 12px 12px}
+}

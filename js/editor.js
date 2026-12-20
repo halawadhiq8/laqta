@@ -37,6 +37,7 @@ const I = {
   play:'<path d="M7 4v16l13 -8z"/>', pause:'<path d="M6 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"/><path d="M14 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"/>',
   cut:'<path d="M6 7m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M6 17m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M8.6 8.6l10.4 10.4"/><path d="M8.6 15.4l10.4 -10.4"/>',
   vol:'<path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/>',
+  crop:'<path d="M8 5v10a1 1 0 0 0 1 1h10"/><path d="M5 8h10a1 1 0 0 1 1 1v10"/>',
   speed:'<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M13.41 10.59l2.59 -2.59"/><path d="M7 12a5 5 0 0 1 5 -5"/>',
   fx:'<path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z"/>',
   tr:'<path d="M21 17l-18 0"/><path d="M6 10l-3 -3l3 -3"/><path d="M3 7l18 0"/><path d="M18 20l3 -3l-3 -3"/>',
@@ -88,6 +89,8 @@ const SKIP_CATS = new Set(['شعاري وصوري']);
 const FONTS = Object.keys(G.H.WEIGHTS).filter(f => !/Nastaliq/.test(f));
 // ستايلات الكابشن
 const CAPS = [['bold', 'عريض'], ['box', 'صندوق'], ['word', 'كلمة كلمة'], ['karaoke', 'كاريوكي'], ['outline', 'إطار قوي'], ['neon', 'نيون'], ['type', 'كتابة'], ['cinema', 'ترجمة أفلام']];
+const XF = [['z', 'تكبير', 0, 200], ['x', 'يمين ويسار', -100, 100], ['y', 'فوق وتحت', -100, 100], ['r', 'الميلان', -45, 45]];
+const zeroX = () => ({z:0, x:0, y:0, r:0}), xfOf = c => c.xf || (c.xf = zeroX());
 const zeroG = () => Object.fromEntries(ADJ.map(a => [a[0], 0])), zeroF = () => Object.fromEntries(FX.map(a => [a[0], 0]));
 
 // ---------- الشيدر ----------
@@ -96,7 +99,7 @@ in vec2 a; out vec2 uv; void main(){ uv = vec2(a.x * .5 + .5, .5 - a.y * .5); gl
 const FS = `#version 300 es
 precision highp float; precision highp sampler3D;
 in vec2 uv; out vec4 o;
-uniform sampler2D V; uniform sampler3D L; uniform float lutK, lutN, T, tr, trS, A; uniform int trT; uniform vec2 sc, px; uniform vec3 mv;
+uniform sampler2D V; uniform sampler3D L; uniform float lutK, lutN, T, tr, trS, A; uniform int trT; uniform vec2 sc, px; uniform vec3 mv; uniform vec4 xf;
 uniform float exp_, con, hi, sh, wh, bk, sat, vib, temp, tint, fade, sharp;
 uniform float fGrain, fVig, fGlow, fLeak, fBars, fRgb, fVhs, fGlitch, fShake, fBlur;
 float h1(float n){ return fract(sin(n) * 43758.5453); }
@@ -108,8 +111,13 @@ void main(){
   float z = (1. + mv.x) * (1. + fShake * .03 + (trT == 3 ? .4 * tr : 0.) + (trT == 10 ? .28 * tr : 0.) + (trT == 7 ? .5 * tr : 0.));
   vec2 bd = vec2(0.); float rad = 0.;
   vec2 d0 = q - .5;
+  // زوم وتحريك وميلان المقطع: الميلان يكبّر تلقائي عشان ما تطلع زوايا سودا
+  float xa = radians(xf.w), xz = 1. + xf.x / 100.;
+  if(xa != 0.){ d0.x *= A; d0 = mat2(cos(xa), sin(xa), -sin(xa), cos(xa)) * d0; d0.x /= A; z *= abs(cos(xa)) + abs(sin(xa)) * max(A, 1. / A); }
+  z *= xz;
   if(trT == 6){ float an = tr * 1.4 * trS; d0 = mat2(cos(an), -sin(an), sin(an), cos(an)) * d0; z *= 1. + tr * .6; rad = tr * .05; }
   vec2 p = d0 / z * sc + .5 + mv.yz;
+  p += vec2(-xf.y, xf.z) / 100. * (1. - 1. / xz) * .5 * sc;
   if(trT == 5){ p.x += tr * .32 * trS; bd = vec2(tr * .09, 0.); }
   if(trT == 7) rad = tr * .14;
   float gk = max(fGlitch, trT == 8 ? tr : 0.);
@@ -171,7 +179,7 @@ export function createEditor(root, opts){
   const prog = gl.createProgram(); gl.attachShader(prog, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, mk(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const aLoc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(aLoc); gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
-  const U = {}; ['V', 'L', 'lutK', 'lutN', 'T', 'tr', 'trS', 'A', 'trT', 'sc', 'px', 'mv', 'exp_', ...ADJ.map(a => a[0]).filter(k => k !== 'exp'), 'fGrain', 'fVig', 'fGlow', 'fLeak', 'fBars', 'fRgb', 'fVhs', 'fGlitch', 'fShake', 'fBlur'].forEach(k => U[k] = gl.getUniformLocation(prog, k));
+  const U = {}; ['V', 'L', 'lutK', 'lutN', 'T', 'tr', 'trS', 'A', 'trT', 'sc', 'px', 'mv', 'xf', 'exp_', ...ADJ.map(a => a[0]).filter(k => k !== 'exp'), 'fGrain', 'fVig', 'fGlow', 'fLeak', 'fBars', 'fRgb', 'fVhs', 'fGlitch', 'fShake', 'fBlur'].forEach(k => U[k] = gl.getUniformLocation(prog, k));
   gl.uniform1i(U.V, 0); gl.uniform1i(U.L, 1);
   const vtex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, vtex);
   [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(([a, b]) => gl.texParameteri(gl.TEXTURE_2D, a, b));
@@ -208,7 +216,7 @@ export function createEditor(root, opts){
   let sel = null; // {k:'clip', i} | {k:'item', id} | {k:'sfx', id} | {k:'music'}
   let t = 0, playing = false, ci = 0, actx = null, master = null, dirtyF = true, prevT = 0, lastNow = 0;
   const PHOTO_T = 2;
-  const newClip = (s, a, b) => ({id:uid(), s, in:a, out:b, sp:1, vol:1, g:zeroG(), lut:'none', lk:1, fx:zeroF(), tr:'none', mv:SRC[s].kind === 'img' ? 'in' : 'none'});
+  const newClip = (s, a, b) => ({id:uid(), s, in:a, out:b, sp:1, vol:1, g:zeroG(), lut:'none', lk:1, fx:zeroF(), xf:zeroX(), tr:'none', mv:SRC[s].kind === 'img' ? 'in' : 'none'});
   const dur = c => (c.out - c.in) / c.sp, total = () => P.mode === 'photo' ? 10 : P.clips.reduce((a, c) => a + dur(c), 0);
   const starts = () => { let a = 0; return P.clips.map(c => { const s = a; a += dur(c); return s; }); };
   function at(time){ const st = starts(); for(let i = 0; i < P.clips.length; i++) if(time < st[i] + dur(P.clips[i]) - 1e-4 || i === P.clips.length - 1) return [i, st[i]]; return [0, 0]; }
@@ -316,7 +324,7 @@ export function createEditor(root, opts){
     const R = glc.width / glc.height, vw = s.kind === 'vid' ? el.videoWidth || s.w : s.w, vh = s.kind === 'vid' ? el.videoHeight || s.h : s.h, va = vw / vh; let sx = 1, sy = 1; const cover = P.fit === 'cover';
     if(va > R){ if(cover) sx = R / va; else sy = va / R; } else { if(cover) sy = va / R; else sx = R / va; }
     gl.uniform2f(U.sc, sx, sy); gl.uniform2f(U.px, 1 / vw, 1 / vh); gl.uniform1f(U.A, R); gl.uniform1f(U.T, P.mode === 'photo' ? 0 : t + 1.7);
-    const st = starts()[ci], u = clamp((t - st) / Math.max(.01, dur(c)), 0, 1), m = P.mode === 'photo' ? [0, 0, 0] : moveOf(c, u); gl.uniform3f(U.mv, m[0], m[1], m[2]);
+    const st = starts()[ci], u = clamp((t - st) / Math.max(.01, dur(c)), 0, 1), m = P.mode === 'photo' ? [0, 0, 0] : moveOf(c, u); gl.uniform3f(U.mv, m[0], m[1], m[2]); const X = xfOf(c); gl.uniform4f(U.xf, X.z, X.x, X.y, X.r);
     const g = c.g; gl.uniform1f(U.exp_, g.exp / 100); ADJ.forEach(([k]) => { if(k !== 'exp') gl.uniform1f(U[k], g[k] / 100); });
     const f = c.fx; gl.uniform1f(U.fGrain, f.grain / 100); gl.uniform1f(U.fVig, f.vig / 100); gl.uniform1f(U.fGlow, f.glow / 100); gl.uniform1f(U.fLeak, f.leak / 100); gl.uniform1f(U.fBars, f.bars / 100);
     gl.uniform1f(U.fRgb, f.rgb / 100); gl.uniform1f(U.fVhs, f.vhs / 100); gl.uniform1f(U.fGlitch, f.glitch / 100); gl.uniform1f(U.fShake, f.shake / 100); gl.uniform1f(U.fBlur, f.blur / 100);
@@ -333,7 +341,7 @@ export function createEditor(root, opts){
     try{ if(d.full){ c2.save(); c2.scale(W / 1080, H / 1920); G.draw(c2, time, gg, 1, 'Tajawal'); c2.restore(); }
       else { gg.x = g.x * W / (1080 * Uu); gg.y = g.y * H / (1920 * Uu); G.draw(c2, time, gg, Uu, 'Tajawal'); } }catch(e){ console.warn('gfx', g.type, e); } }
   // المقطع اللي ما عليه أي تعديل يطلع بمشغّل الجهاز نفسه: أسرع بوايد ويحافظ على ألوان الفيديو الأصلية (HDR)
-  function plain(c){ const s = SRC[c.s]; if(P.mode === 'photo' || s.kind !== 'vid' || c.lut !== 'none' || c.mv !== 'none') return false;
+  function plain(c){ const s = SRC[c.s]; if(P.mode === 'photo' || s.kind !== 'vid' || c.lut !== 'none' || c.mv !== 'none') return false; const X = xfOf(c); if(X.z || X.x || X.y || X.r) return false;
     for(const k in c.g) if(c.g[k]) return false; for(const k in c.fx) if(c.fx[k]) return false; return !trAmt()[0]; }
   let shown = null;
   function show(el){ if(shown === el) return; if(shown) shown.classList.remove('live'); shown = el; if(el){ el.classList.add('live'); if(el === glc && !glc.parentNode) under.append(glc); } }
@@ -437,9 +445,9 @@ export function createEditor(root, opts){
   stage.addEventListener('click', e => { if(e.target === cv) return; if(sel){ sel = null; renderTL(); tool(); dirtyF = true; } });
 
   // ---------- الأدوات ----------
-  const MAIN_V = [['add', 'plus', 'إضافة'], ['motion', 'layers', 'موشن'], ['caps', 'cc', 'كابشن'], ['sfx', 'bolt', 'مؤثرات'], ['music', 'music', 'موسيقى'], ['ratio', 'ratio', 'المقاس'], ['adj', 'adj', 'الألوان'], ['lut', 'lut', 'LUTs'], ['fx', 'fx', 'ايفكتات'], ['tr', 'tr', 'انتقالات']];
+  const MAIN_V = [['add', 'plus', 'إضافة'], ['motion', 'layers', 'موشن'], ['caps', 'cc', 'كابشن'], ['sfx', 'bolt', 'مؤثرات'], ['music', 'music', 'موسيقى'], ['ratio', 'ratio', 'المقاس'], ['crop', 'crop', 'زوم وميلان'], ['adj', 'adj', 'الألوان'], ['lut', 'lut', 'LUTs'], ['fx', 'fx', 'ايفكتات'], ['tr', 'tr', 'انتقالات']];
   const MAIN_P = [['swap', 'swap', 'تغيير الصورة'], ['adj', 'adj', 'الألوان'], ['lut', 'lut', 'LUTs'], ['fx', 'fx', 'ايفكتات'], ['ratio', 'ratio', 'القص'], ['motion', 'text', 'نص وملصقات']];
-  const CLIP = [['done', 'check', 'تم'], ['split', 'cut', 'قص'], ['speed', 'speed', 'السرعة'], ['vol', 'vol', 'الصوت'], ['mv', 'move', 'حركة'], ['adj', 'adj', 'الألوان'], ['lut', 'lut', 'LUTs'], ['fx', 'fx', 'ايفكتات'], ['tr', 'tr', 'انتقال'], ['ml', 'left', 'قدّام'], ['mr', 'right', 'ورا'], ['dup', 'copy', 'تكرار'], ['rm', 'trash', 'حذف']];
+  const CLIP = [['done', 'check', 'تم'], ['split', 'cut', 'قص'], ['speed', 'speed', 'السرعة'], ['vol', 'vol', 'الصوت'], ['mv', 'move', 'حركة'], ['crop', 'crop', 'زوم وميلان'], ['adj', 'adj', 'الألوان'], ['lut', 'lut', 'LUTs'], ['fx', 'fx', 'ايفكتات'], ['tr', 'tr', 'انتقال'], ['ml', 'left', 'قدّام'], ['mr', 'right', 'ورا'], ['dup', 'copy', 'تكرار'], ['rm', 'trash', 'حذف']];
   const ITEM = [['done', 'check', 'تم'], ['edit', 'edit', 'تعديل'], ['time', 'clock', 'التوقيت'], ['dup', 'copy', 'تكرار'], ['rm', 'trash', 'حذف']];
   const CAPI = [['done', 'check', 'تم'], ['capedit', 'edit', 'النص'], ['capst', 'cc', 'الستايل'], ['time', 'clock', 'التوقيت'], ['rm', 'trash', 'حذف']];
   const SFXI = [['done', 'check', 'تم'], ['sfxpick', 'bolt', 'الصوت'], ['svol', 'vol', 'العلو'], ['rm', 'trash', 'حذف']];
@@ -447,7 +455,7 @@ export function createEditor(root, opts){
   let cur = '';
   function toolList(){ if(!sel) return P.mode === 'photo' ? MAIN_P : MAIN_V; if(sel.k === 'clip') return P.mode === 'photo' ? MAIN_P : CLIP; if(sel.k === 'item'){ const g = selItem(); return g && g.kind === 'cap' ? CAPI : (P.mode === 'photo' ? ITEM.filter(x => x[0] !== 'time') : ITEM); } if(sel.k === 'sfx') return SFXI; return MUSI; }
   // نفس حلقات الواجهة: لون ونسبة لكل أداة
-  const RING = {adj:['#BD3F16', .82], lut:['#E99320', .7], motion:['#7DA7A6', .64], caps:['#E99320', .48], tr:['#4A7983', .7], sfx:['#BD3F16', .36], fx:['#7DA7A6', .55], music:['#E99320', .6], ratio:['#4A7983', .4], add:['#7DA7A6', .9]},
+  const RING = {crop:['#4A7983', .75], adj:['#BD3F16', .82], lut:['#E99320', .7], motion:['#7DA7A6', .64], caps:['#E99320', .48], tr:['#4A7983', .7], sfx:['#BD3F16', .36], fx:['#7DA7A6', .55], music:['#E99320', .6], ratio:['#4A7983', .4], add:['#7DA7A6', .9]},
     RING_X = [['#BD3F16', .6], ['#7DA7A6', .5], ['#E99320', .7], ['#4A7983', .45]];
   function tool(){ const L = toolList(); tools.innerHTML = L.map(([k, i, n], j) => { const [c, pp] = RING[k] || RING_X[j % RING_X.length]; return `<button data-t="${k}" class="${k === cur ? 'on' : ''}"><i class="rg" style="--c:${c};--p:${pp}">${ic(i)}</i><span>${n}</span></button>`; }).join('');
     if(cur && !L.some(x => x[0] === cur) && !['addm', 'mvol', 'sfxpick', 'motion'].includes(cur)) view(''); else if(cur) view(cur); }
@@ -469,7 +477,7 @@ export function createEditor(root, opts){
   // اللوحات: التعديل يروح للمقطع المختار، أو لكل المقاطع إذا ما فيه اختيار
   const target = () => selClip() || P.clips[ci];
   function setVal(fn){ const c = selClip(); (c ? [c] : P.clips).forEach(fn); dirtyF = true; cTm(); }
-  let capDraft = '', adjK = 'exp', fxK = 'grain', lutG = 'cin', lutCat = 'iphone', lutBase = {}, convCo = '', gCat = '', sfxPick = 'wh_soft', sfxCat = 'whoosh';
+  let capDraft = '', xfK = 'z', adjK = 'exp', fxK = 'grain', lutG = 'cin', lutCat = 'iphone', lutBase = {}, convCo = '', gCat = '', sfxPick = 'wh_soft', sfxCat = 'whoosh';
   const scope = () => P.mode === 'photo' ? '' : `<div class="ed-scope">${selClip() ? 'على هالمقطع بس' : P.clips.length > 1 ? 'على كل المقاطع · اختار مقطع من تحت عشان تعدله بروحه' : ''}</div>`;
   const slider = (v, a, b, lab, key = '') => `<div class="ed-sl"><input type="range" min="${a}" max="${b}" value="${v}" ${key ? `data-k="${key}"` : ''}><output>${lab}</output></div>`;
   const cats = () => { const s = new Map([['سيارتي', []]]); Object.entries(G.TYPES).forEach(([k, d]) => { if(!LIB.has(k) || HIDE_T.has(k)) return; if(P.mode === 'photo' && (d.full || d.cat === 'انتقالات')) return; if(!s.has(d.cat)) s.set(d.cat, []); s.get(d.cat).push(k); }); if(!s.get('سيارتي').length) s.delete('سيارتي'); return s; };
@@ -477,6 +485,8 @@ export function createEditor(root, opts){
   function view(k){ cur = k; root.classList.toggle('pnl', !!k && !['time', 'sfx', 'sfxpick', 'svol', 'mvol', 'caps'].includes(k)); tools.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === k)); if(!k){ panel.hidden = true; layout(); return; }
     const c = target(); if(!c) return; let h = '';
     if(k === 'adj') h = scope() + `<div class="ed-chips">${ADJ.map(([n, l]) => `<button data-adj="${n}" class="${n === adjK ? 'on' : ''}${c.g[n] ? ' set' : ''}">${l}</button>`).join('')}<button data-rst="g" class="rst">تصفير</button></div>` + slider(c.g[adjK], ADJ.find(a => a[0] === adjK)[2], 100, c.g[adjK]);
+    else if(k === 'crop'){ const X = xfOf(c), d = XF.find(a => a[0] === xfK), lab = v => xfK === 'z' ? (100 + v) + '%' : xfK === 'r' ? v + '°' : v;
+      h = scope() + `<div class="ed-chips">${XF.map(([n, l]) => `<button data-xf="${n}" class="${n === xfK ? 'on' : ''}${X[n] ? ' set' : ''}">${l}</button>`).join('')}<button data-rst="xf" class="rst">تصفير</button></div>` + slider(X[xfK], d[2], d[3], lab(X[xfK])); }
     else if(k === 'fx') h = scope() + `<div class="ed-chips">${FX.map(([n, l]) => `<button data-fx="${n}" class="${n === fxK ? 'on' : ''}${c.fx[n] ? ' set' : ''}">${l}</button>`).join('')}<button data-rst="fx" class="rst">بدون</button></div>` + slider(c.fx[fxK], 0, 100, c.fx[fxK]);
     else if(k === 'lut') h = scope() + lutPanel(c);
     else if(k === 'tr') h = `<div class="ed-scope">${selClip() ? (sel.i > 0 ? 'الانتقال قبل هالمقطع' : 'أول مقطع ما قبله انتقال. اختار مقطع ثاني') : P.clips.length > 1 ? 'على كل القصات بين المقاطع' : 'أضف مقطع ثاني عشان تحط انتقال'}</div><div class="ed-chips">${TRS.map(([n, l]) => `<button data-tr="${n}" class="${(selClip() ? c.tr : (P.clips[1] || c).tr) === n ? 'on' : ''}">${l}</button>`).join('')}</div><p class="ed-note">كل انتقال معاه مؤثر صوتي يناسبه.</p>`;
@@ -589,13 +599,14 @@ export function createEditor(root, opts){
     if(key === 'dur'){ const g = selItem(); g.dur = v / 10; o.textContent = g.dur.toFixed(1) + ' ث'; dirtyF = true; renderTL(); return cTm(); }
     if(key === 'svol'){ sfxOf(sel.id).vol = v / 100; o.textContent = v + '%'; return cTm(); }
     if(key === 'mvol'){ P.music.vol = v / 100; o.textContent = v + '%'; if(music) music.g.gain.value = P.music.vol; return cTm(); }
-    if(cur === 'adj'){ setVal(c => c.g[adjK] = v); o.textContent = v; panel.querySelector(`[data-adj="${adjK}"]`).classList.toggle('set', !!v); }
+    if(cur === 'crop'){ setVal(c => xfOf(c)[xfK] = v); o.textContent = xfK === 'z' ? (100 + v) + '%' : xfK === 'r' ? v + '°' : v; panel.querySelector(`[data-xf="${xfK}"]`).classList.toggle('set', !!v); }
+    else if(cur === 'adj'){ setVal(c => c.g[adjK] = v); o.textContent = v; panel.querySelector(`[data-adj="${adjK}"]`).classList.toggle('set', !!v); }
     else if(cur === 'fx'){ setVal(c => c.fx[fxK] = v); o.textContent = v; panel.querySelector(`[data-fx="${fxK}"]`).classList.toggle('set', !!v); }
     else if(cur === 'lut'){ setVal(c => c.lk = v / 100); o.textContent = v + '%'; }
     else if(key === 'vol'){ setVal(c => c.vol = v / 100); o.textContent = v + '%'; const c = P.clips[ci], s = SRC[c.s]; if(s.node) s.node.gain.value = c.vol; renderTL(); } });
   panel.addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; const d = b.dataset, c = target();
-    if(d.adj){ adjK = d.adj; return view('adj'); } if(d.fx){ fxK = d.fx; const on = !!c.fx[fxK], def = FX.find(f => f[0] === fxK)[2]; setVal(x => x.fx[fxK] = on ? 0 : def); return view('fx'); } // ضغطة تختار، وضغطة ثانية تلغي
-    if(d.rst){ setVal(x => { if(d.rst === 'g') x.g = zeroG(); else x.fx = zeroF(); }); return view(cur); }
+    if(d.xf){ xfK = d.xf; return view('crop'); } if(d.adj){ adjK = d.adj; return view('adj'); } if(d.fx){ fxK = d.fx; const on = !!c.fx[fxK], def = FX.find(f => f[0] === fxK)[2]; setVal(x => x.fx[fxK] = on ? 0 : def); return view('fx'); } // ضغطة تختار، وضغطة ثانية تلغي
+    if(d.rst){ setVal(x => { if(d.rst === 'g') x.g = zeroG(); else if(d.rst === 'xf') x.xf = zeroX(); else x.fx = zeroF(); }); return view(cur); }
     if(d.lc){ lutCat = d.lc; return view('lut'); } if(d.lb){ lutBase[lutCat] = d.lb; return view('lut'); } if(d.co){ convCo = d.co; return view('lut'); } if(d.lg){ lutG = d.lg; return view('lut'); } if('imp' in d) return $('#fCube').click();
     if(d.lut){ setVal(x => { x.lut = d.lut; x.lk = 1; }); return view('lut'); }
     if(d.tr){ if(selClip()) setVal(x => x.tr = d.tr); else P.clips.forEach((x, i) => { if(i) x.tr = d.tr; }); cTm(); renderTL(); const st = starts(); const j = selClip() ? sel.i : 1; if(st[j] !== undefined && j > 0){ pause(); seek(Math.max(0, st[j] - .6)); play(); } return view('tr'); }

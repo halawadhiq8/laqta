@@ -14,7 +14,13 @@ function curve(pts){ // منحنى ناعم ما يتذبذب (Fritsch–Carlson
   for(let i = 0; i < n; i++) m.push(i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]));
   return v => { v = clamp(v, x[0], x[n - 1]); let i = 0; while(i < n - 2 && v > x[i + 1]) i++; const h = x[i + 1] - x[i], t = (v - x[i]) / h, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * y[i] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * y[i + 1] + (t3 - t2) * h * m[i + 1]; }; }
 
+// لوحة ألوان: كل جزء من الصورة (ظلال/وسط/إضاءات) ينسحب للون اللوحة اللي بنفس الإضاءة، والألوان القوية تنسحب لأقرب لون باللوحة
+const hexLab = h => { const n = parseInt(h.slice(1), 16); return toLab(lin((n >> 16 & 255) / 255), lin((n >> 8 & 255) / 255), lin((n & 255) / 255)); };
+function palPrep(q){ const sw = q.sw.map(hexLab).sort((x, y) => x[0] - y[0]), hues = sw.map(([, a, b]) => [(Math.atan2(b, a) / RAD + 360) % 360, Math.hypot(a, b)]).filter(x => x[1] > .035);
+  const tone = L => { if(L <= sw[0][0]) return sw[0]; const z = sw[sw.length - 1]; if(L >= z[0]) return z; let i = 0; while(L > sw[i + 1][0]) i++; const u = ss(sw[i][0], sw[i + 1][0], L); return [L, sw[i][1] + (sw[i + 1][1] - sw[i][1]) * u, sw[i][2] + (sw[i + 1][2] - sw[i][2]) * u]; };
+  return {t:q.t || 0, h:q.h || 0, hc:q.hc || 0, mute:q.mute === undefined ? .45 : q.mute, hues, tone}; }
 function grade(p){
+  const pal = p.pal && palPrep(p.pal);
   const cv = p.cv && curve(p.cv), rgb = p.rgb && p.rgb.map(c => c && curve(c)), ex = Math.pow(2, p.ex || 0), wb = p.wb || 0, mg = p.mg || 0, pol = (h, c) => [Math.cos(h * RAD) * c, Math.sin(h * RAD) * c], sh = p.sh && pol(...p.sh), mid = p.mid && pol(...p.mid), hi = p.hi && pol(...p.hi);
   return (r, g, b) => {
     if(p.mono){ const q = p.mono, y = clamp(q[0] * r + q[1] * g + q[2] * b); r = g = b = y; }
@@ -23,9 +29,13 @@ function grade(p){
     let C = Math.hypot(A, B), H = (Math.atan2(B, A) / RAD + 360) % 360; const cw = ss(.012, .05, C);
     if(p.hs) { let dH = 0, kS = 1, dL = 0; for(const [h, w, t, s, l] of p.hs){ const q = Math.abs(dh(H, h)) / w; if(q >= 1) continue; const e = (1 - q * q) ** 2 * cw; dH += t * e; kS *= 1 + (s - 1) * e; dL += (l || 0) * e * Math.min(1, C / .12); } H += dH; C *= kS; L += dL; }
     if(p.pull){ const [o, t, k] = p.pull, a = dh(H, o), c = dh(H, t), near = Math.abs(a) < Math.abs(c) ? a : c, edge = Math.min(1, Math.abs(Math.abs(a) - Math.abs(c)) / 60); H -= near * k * edge * cw; C *= 1 - (1 - edge) * k * .55; }
+    if(pal && pal.h && pal.hues.length){ const sk = p.keep ? (1 - Math.min(1, Math.abs(dh(H, 55)) / 34)) * ss(.02, .07, C) * p.keep : 0; let best = null, bd = 999; for(const hu of pal.hues){ const d = Math.abs(dh(hu[0], H)); if(d < bd){ bd = d; best = hu; } }
+      const w = cw * (1 - sk * .85), near = 1 - ss(35, 80, bd); H += dh(best[0], H) * pal.h * w * near; C += (best[1] - C) * pal.hc * w * near * ss(.02, .08, C); C *= 1 - pal.mute * ss(40, 100, bd) * w; }
+    else if(pal && pal.mute && !pal.hues.length) C *= 1 - pal.mute * .5 * cw;
     C *= p.sat === undefined ? 1 : p.sat; if(C > .2) C = .2 + (C - .2) / (1 + (C - .2) * 4); // التشبع العالي يلين بدل ما ينحرق
     A = Math.cos(H * RAD) * C; B = Math.sin(H * RAD) * C;
     const skin = p.keep ? (1 - Math.min(1, Math.abs(dh(H, 55)) / 34)) * ss(.02, .07, C) * p.keep : 0, ws = (1 - ss(.12, .62, L)) * ss(0, .16, L) * (1 - skin), wh = ss(.5, .92, L) * (1 - ss(.97, 1.02, L) * .5), wm = ss(.15, .45, L) * (1 - ss(.6, .9, L)) * (1 - skin);
+    if(pal && pal.t){ const [, ta, tb] = pal.tone(L), k = pal.t * (1 - ss(.05, .17, Math.hypot(A, B)) * .55) * (1 - skin * .8); A += (ta - A) * k; B += (tb - B) * k; }
     if(sh){ A += sh[0] * ws; B += sh[1] * ws; } if(mid){ A += mid[0] * wm; B += mid[1] * wm; } if(hi){ A += hi[0] * wh; B += hi[1] * wh; }
     let o = toRGB(L, A, B), mx = Math.max(...o), mn = Math.min(...o); if((mx > 1 || mn < 0) && L < 1 && L > 0){ let k = 1; for(let i = 0; i < 8 && (mx > 1.002 || mn < -.002); i++){ k *= .88; o = toRGB(L, A * k, B * k); mx = Math.max(...o); mn = Math.min(...o); } }
     o = o.map(v => gam(clamp(v))); return rgb ? o.map((v, i) => rgb[i] ? clamp(rgb[i](v)) : v) : o; }; }
@@ -242,3 +252,30 @@ GROUPS.splice(GROUPS.length - 1, 0, ['mov', 'ستايلات أفلام'], ['mood
   ['cyano', 'سيانوتايب', 'bw', {mono:[.3, .59, .11], cv:FILM, sh:[245, .06], mid:[235, .05], hi:[220, .03]}, 'أزرق كامل مثل الطباعة القديمة.'],
   ['ir', 'إنفرارد', 'bw', {mono:[.2, 1.1, -.3], cv:S1, grain:.15}, 'الشجر أبيض والسما سودا. للطبيعة الغريبة.'],
 ].forEach(([k, n, g, p, note]) => { LOOKS[k] = [n, g, p]; NOTES[k] = note; });
+
+/* ===== Cinematic Palettes (٢١ ديسمبر): كل ستايل مبني على لوحة ألوان من صور مرجعية =====
+   pal.sw = ألوان اللوحة، t = قوة سحب الظلال/الوسط/الإضاءات للوحة، h = قوة سحب الألوان القوية لأقرب لون باللوحة، hc = تشبعها */
+GROUPS.splice(1, 0, ['pal', 'Cinematic Palettes']);
+const PAL = [
+  ['pal_ot', 'Teal & Orange', {cv:S1, sat:1.04, keep:.8, pal:{sw:['#b65b2c', '#e49b56', '#38868e', '#154f59'], t:.38, h:.4, hc:.25, mute:.35}, vig:.18}, 'أزرق بترولي وبرتقالي سينمائي.'],
+  ['pal_pc', 'Petrol Copper', {cv:S1, sat:.95, keep:.7, pal:{sw:['#deab78', '#ba784d', '#46686a', '#1a3d43'], t:.42, h:.35, hc:.2, mute:.4}, vig:.2}, 'بترولي ونحاسي بطابع فاخر.'],
+  ['pal_earth', 'Earthy Tones', {cv:FILM, sat:.78, keep:.6, pal:{sw:['#e0ccaa', '#b39b78', '#8a7359', '#524638'], t:.48, h:.25, hc:.1, mute:.65}}, 'درجات ترابية طبيعية ودافئة.'],
+  ['pal_moody', 'Dark Moody', {ex:-.28, cv:[[0, .03], [.2, .15], [.5, .45], [.8, .76], [1, .93]], sat:.62, keep:.5, pal:{sw:['#989d8c', '#596457', '#32403b', '#141e1d'], t:.5, h:.2, mute:.5}, vig:.35}, 'ألوان داكنة وكونتراست درامي.'],
+  ['pal_golden', 'Golden Hour', {ex:.04, cv:S1, sat:1.05, wb:.18, keep:.5, pal:{sw:['#f4da9c', '#e9ae59', '#c5843a', '#785039'], t:.48, h:.3, hc:.15, mute:.5}, vig:.12}, 'ألوان الغروب الذهبية.'],
+  ['pal_bleach', 'Bleach Bypass', {cv:[[0, 0], [.18, .1], [.42, .42], [.72, .84], [1, 1]], sat:.36, pal:{sw:['#dfd9d0', '#a3a398', '#646761', '#252728'], t:.55, mute:.3}, grain:.14, vig:.22}, 'تشبع منخفض وكونتراست قوي.'],
+  ['pal_kodak', 'Kodak 2383 Film Look', {cv:[[0, .02], [.18, .13], [.5, .5], [.82, .86], [1, .97]], sat:1, keep:.6, pal:{sw:['#e9d4b0', '#be8259', '#687e77', '#273c3c'], t:.4, h:.3, hc:.12, mute:.4}, vig:.15}, 'محاكاة طابع أفلام كوداك السينمائية.'],
+  ['pal_eterna', 'Fujifilm Eterna', {cv:MATTE, sat:.74, keep:.6, pal:{sw:['#dfd8c8', '#b4a489', '#79918b', '#444f50'], t:.42, h:.28, hc:.08, mute:.45}, grain:.06}, 'ألوان ناعمة وتشبع متوازن.'],
+  ['pal_cold', 'Cold Blue', {ex:-.06, cv:S1, sat:.72, wb:-.2, keep:.35, pal:{sw:['#c2cfdd', '#678ca6', '#335371', '#162a4a'], t:.55, h:.3, mute:.6}, vig:.25}, 'ألوان باردة ودرامية.'],
+  ['pal_vintage', 'Vintage Film', {cv:FADE, sat:.72, keep:.4, pal:{sw:['#ddd1b5', '#b8a177', '#9c8367', '#554b41'], t:.5, h:.2, mute:.55}, grain:.22, vig:.25}, 'طابع الأفلام القديمة.'],
+  ['pal_desert', 'Desert Sand', {cv:SOFTS, sat:.78, keep:.5, pal:{sw:['#eadac0', '#d3b38c', '#9f8462', '#695845'], t:.52, h:.25, hc:.1, mute:.65}}, 'درجات رملية مناسبة للصحراء.'],
+  ['pal_olive', 'Olive Green', {cv:S1, sat:.82, keep:.6, pal:{sw:['#beb59a', '#858364', '#596047', '#27332b'], t:.48, h:.25, mute:.55}, vig:.2}, 'أخضر زيتوني بطابع المغامرات.'],
+  ['pal_bronze', 'Bronze & Copper', {cv:S1, sat:.95, keep:.6, pal:{sw:['#e4b68f', '#c18050', '#8c5336', '#4f3328'], t:.56, h:.3, hc:.15, mute:.6}, vig:.22}, 'درجات نحاسية وبرونزية.'],
+  ['pal_pastel', 'Pastel Cinematic', {ex:.12, cv:[[0, .16], [.25, .36], [.5, .6], [.8, .85], [1, .97]], sat:.8, keep:.6, pal:{sw:['#f2e4d4', '#e3b6a5', '#bccec1', '#9cadb3'], t:.42, h:.3, hc:.1, mute:.5}}, 'ألوان هادئة وناعمة.'],
+  ['pal_techni', 'Technicolor Look', {cv:S2, sat:1.25, keep:.5, pal:{sw:['#e9c350', '#c45332', '#438770', '#205889'], t:.08, h:.5, hc:.35, mute:.15}}, 'ألوان غنية وحيوية.'],
+  ['pal_mono', 'Monochrome', {mono:[.32, .56, .12], cv:[[0, 0], [.2, .13], [.5, .5], [.8, .87], [1, 1]], grain:.12, vig:.2}, 'أبيض وأسود سينمائي.'],
+  ['pal_cyber', 'Cyberpunk', {ex:-.08, cv:S2, sat:1.2, pal:{sw:['#e2549f', '#922a96', '#1489ad', '#161b43'], t:.26, h:.55, hc:.3, mute:.3}, vig:.3}, 'ألوان نيون مستقبلية.'],
+  ['pal_natural', 'Natural Cinematic', {cv:[[0, .01], [.2, .18], [.5, .5], [.8, .82], [1, .99]], sat:.95, keep:.85, pal:{sw:['#e1d3b8', '#a89472', '#6a8ca5', '#455c64'], t:.25, h:.2, hc:.06, mute:.25}}, 'ألوان واقعية بطابع سينمائي.'],
+  ['pal_day', 'Daylight Vivid', {ex:.04, cv:S1, sat:1.12, keep:.9, pal:{sw:['#f4f1ea', '#d9a07c', '#3f86c4', '#1d3550'], t:.14, h:.25, hc:.18, mute:.1}}, 'نهار مشمس: سما زرقا عميقة وبشرة دافية.'],
+  ['pal_interior', 'Moody Interior', {ex:-.15, cv:[[0, 0], [.15, .07], [.45, .42], [.78, .8], [1, .96]], sat:.8, keep:.85, pal:{sw:['#857d6b', '#495048', '#26302e', '#0a1011'], t:.42, h:.15, mute:.4}, vig:.3}, 'داخلي غامق: ظلال خضرا مزرقة وبشرة دافية.'],
+];
+PAL.forEach(([k, n, p, note]) => { LOOKS[k] = [n, 'pal', p]; NOTES[k] = note; });

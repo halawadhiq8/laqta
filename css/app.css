@@ -256,11 +256,11 @@ input[type=range]::-moz-range-track{height:4px;background:var(--c3)}
 .hm-kit h2{margin:0;font-size:22px;font-weight:300;line-height:1.35}
 /* نفس شريط أدوات المحرر بالضبط */
 .rail{flex-direction:row;justify-content:space-between;gap:0;padding:10px 8px;border-radius:var(--r-l)}
-.ring{--s:44px;margin:0 0 18px;background:var(--ring-off)}
+.ring{--s:44px;margin:0 0 18px}
 .ring::before{inset:3px}
 .ring i svg{width:18px;height:18px}
 .ring span{font-size:10.5px;bottom:-19px}
-.ring.on{background:var(--on)}.ring.on span{color:var(--on)}
+
 .rail .ring{flex:1 1 0;max-width:44px;margin-left:auto;margin-right:auto}
 
 /* ---- المحرر: نفس الهوامش والزوايا ---- */
@@ -273,8 +273,6 @@ input[type=range]::-moz-range-track{height:4px;background:var(--c3)}
 .ed-tools button{border-radius:var(--r-m)}
 .ed-tools button.on{background:none}
 /* حلقات الأدوات: كلها نفس الشكل، والمختارة برتقالي كامل */
-.ed-tools .rg{background:var(--ring-off)}
-.ed-tools button.on .rg{background:var(--on)}
 .ed-tools button span{color:rgba(238,243,242,.6)}
 .ed-tools button.on span{color:var(--on)}
 
@@ -346,3 +344,6 @@ input[type=range]::-moz-range-track{height:4px;background:var(--c3)}
 @media (max-width:899px){ .ed.pnl .ed-bar{height:44px} }
 .ed-add{direction:ltr;justify-content:flex-start}
 .ed-add span{direction:rtl}
+
+/* الحلقات الملونة رجعت: كل أداة بلونها، والمختارة حلقتها كاملة واسمها برتقالي */
+.ed-tools button.on .rg{--p:1}

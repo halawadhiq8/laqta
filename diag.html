@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laqta video test</title>
+<style>
+body{margin:0;padding:16px;background:#050C0E;color:#e8f0ef;font:15px/1.5 -apple-system,system-ui,sans-serif}
+h1{font-size:20px;margin:0 0 6px}
+p{color:#7DA7A6;margin:0 0 14px}
+button,label{display:block;width:100%;padding:14px;border-radius:14px;border:0;margin:0 0 10px;font:600 16px -apple-system,system-ui;text-align:center;background:#E99320;color:#050C0E}
+button[disabled]{opacity:.4}
+#out{white-space:pre-wrap;font:12px/1.5 ui-monospace,Menlo,monospace;background:#132B35;border-radius:12px;padding:12px;min-height:80px}
+#box{position:relative;height:140px;margin:0 0 10px}
+#box video{position:absolute;top:0;height:140px;width:80px;background:#000}
+.tiny{position:fixed!important;left:-10px!important;top:0!important;width:2px!important;height:2px!important;opacity:.01}
+</style></head><body>
+<h1>Video test</h1>
+<p>1) Pick the same video. 2) Press Run. 3) Screenshot the result.</p>
+<label>Pick video<input type="file" id="f" accept="video/*" hidden></label>
+<button id="run" disabled>Run</button>
+<div id="box"></div>
+<div id="out">No video yet</div>
+<script>
+const out = document.getElementById('out'), box = document.getElementById('box'); let file = null, url = null;
+const log = s => out.textContent += s + '\n', wait = ms => new Promise(r => setTimeout(r, ms));
+document.getElementById('f').onchange = e => { file = e.target.files[0]; if(!file) return; url = URL.createObjectURL(file); out.textContent = `file: ${file.type || '?'} · ${(file.size / 1e6).toFixed(1)} MB\nUA: ${navigator.userAgent.slice(0, 120)}\n`; document.getElementById('run').disabled = false; };
+function make(o){ const v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; if(o.co) v.crossOrigin = 'anonymous'; if(o.muted) v.muted = true; v.src = o.url || url; if(o.tiny) v.className = 'tiny'; else v.style.left = (o.x || 0) + 'px'; box.append(v); return v; }
+const ready = v => new Promise(r => { if(v.readyState >= 2) return r(); v.addEventListener('loadeddata', r, {once:true}); v.addEventListener('error', r, {once:true}); setTimeout(r, 8000); });
+const seekTo = (v, t) => new Promise(r => { v.addEventListener('seeked', r, {once:true}); v.currentTime = t; setTimeout(r, 4000); });
+function sig(v){ try{ const c = document.createElement('canvas'); c.width = 16; c.height = 16; const x = c.getContext('2d'); x.drawImage(v, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data; let h = 0; for(let i = 0; i < d.length; i += 4) h = (h * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) >>> 0; return h.toString(16); }catch(e){ return 'ERR ' + e.name; } }
+async function test(name, o){ const v = make(o); await ready(v); const t0 = v.currentTime; let frames = 0; if(v.requestVideoFrameCallback){ const f = () => { frames++; v.requestVideoFrameCallback(f); }; v.requestVideoFrameCallback(f); }
+  let pe = 'ok'; try{ await v.play(); }catch(e){ pe = e.name; } if(o.wa){ try{ const a = window.__ac || (window.__ac = new (window.AudioContext || window.webkitAudioContext)()); a.createMediaElementSource(v).connect(a.destination); if(a.state === 'suspended') await a.resume(); }catch(e){ pe += ' wa:' + e.name; } }
+  await wait(1500); const t1 = v.currentTime; v.pause(); const sA = sig(v); await seekTo(v, Math.min(v.duration * .6, v.duration - .2)); await wait(300); const sB = sig(v); const sC = v.currentTime;
+  log(`${name}: play ${pe} · moved ${(t1 - t0).toFixed(2)}s · frames ${frames} · seek→${sC.toFixed(1)} picture ${sA === sB ? 'SAME' : 'changed'} · rs ${v.readyState} · ${v.videoWidth}x${v.videoHeight}`); v.remove(); }
+document.getElementById('run').onclick = async () => { if(!url) return; log('--- running ---');
+  try{ await test('A visible muted', {muted:1}); await test('B visible sound', {x:90}); await test('C tiny muted', {muted:1, tiny:1}); await test('D tiny sound', {tiny:1}); await test('E crossOrigin', {co:1, muted:1, x:180}); await test('F webaudio', {x:270, wa:1}); }catch(e){ log('ERR ' + e.message); }
+  log('--- done ---'); };
+</script></body></html>

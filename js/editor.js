@@ -381,13 +381,13 @@ export function createEditor(root, opts){
     ctx.clearRect(0, 0, W, H); drawOver(ctx, W, H, tt); }
   const anim = () => { const c = P.clips[ci]; if(P.mode === 'photo') return false; return (c && (c.fx.grain || c.fx.leak || c.fx.vhs || c.fx.glitch || c.fx.shake)) || P.items.some(g => t >= g.at && t <= g.at + g.dur); };
   // تشخيص: اضغط على الوقت ٥ مرات يطلع سطر فيه حالة الفيديو والأخطاء (للآيفون)
-  let dbgOn = localStorage.getItem('lq-debug') === '1', dbgN = 0, dbgT = 0, dbgLast = 0; const ERR = window.__lqErrs = [];
+  let dbgOn = localStorage.getItem('lq-debug') === '1', dbgN = 0, dbgT = 0, dbgLast = 0; let dbgFr = 0, dbgF0 = 0, dbgF = 0; const ERR = window.__lqErrs = [];
   function lqErr(w, e){ const m = w + ': ' + (e && e.message || e); if(!ERR.includes(m)){ ERR.push(m); console.warn(m, e); } }
   addEventListener('error', e => lqErr('js', e.error || e.message)); addEventListener('unhandledrejection', e => lqErr('promise', e.reason));
   function dbg(){ const el = root.querySelector('.ed-dbg'); if(!dbgOn){ if(el) el.hidden = true; return; } const n = performance.now(); if(n - dbgLast < 200) return; dbgLast = n;
     const c = P.clips[ci], s = c && SRC[c.s], v = s && s.kind === 'vid' ? s.el : null;
-    el.hidden = false; el.textContent = `t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
-  let raf = 0; function loop(now){ raf = requestAnimationFrame(loop); if(root.hidden && !exporting) return; try{ step(now); }catch(e){ lqErr('step', e); } try{ if(playing || dirtyF || anim()){ dirtyF = false; render(); } }catch(e){ lqErr('render', e); } try{ if(playing) syncUI(); }catch(e){ lqErr('ui', e); } dbg(); }
+    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v27 · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
+  let raf = 0; function loop(now){ raf = requestAnimationFrame(loop); dbgFr++; if(root.hidden && !exporting) return; try{ step(now); }catch(e){ lqErr('step', e); } try{ if(playing || dirtyF || anim()){ dirtyF = false; render(); } }catch(e){ lqErr('render', e); } try{ if(playing) syncUI(); }catch(e){ lqErr('ui', e); } dbg(); }
   raf = requestAnimationFrame(loop);
 
   // ---------- الكابشن ----------

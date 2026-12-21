@@ -1,5 +1,5 @@
 /* لقطة — الصفحة الرئيسية: تختار الفيديو وتفتح المحرر */
-import {createEditor, ic, LIB, SFX_COUNT} from './editor.js?v=38';
+import {createEditor, ic, LIB, SFX_COUNT} from './editor.js?v=39';
 import {LOOKS} from './looks.js';
 
 const G = window.MontajiGFX, $ = s => document.querySelector(s);
@@ -8,7 +8,7 @@ window.__laqtaOK = true;
 const lb = $('#lang'); lb.textContent = window.LQ_LANG === 'ar' ? 'EN' : 'عربي';
 lb.onclick = () => { localStorage.setItem('lq-lang', window.LQ_LANG === 'ar' ? 'en' : 'ar'); location.reload(); };
 document.querySelectorAll('[data-ic]').forEach(el => el.innerHTML = ic(el.dataset.ic));
-const N = {looks:Object.keys(LOOKS).length - 1, gfx:LIB.size, tr:10, sfx:SFX_COUNT, fx:10};
+const N = {looks:Object.keys(LOOKS).length - 1, gfx:LIB.size, tr:524, sfx:SFX_COUNT, fx:10};
 document.querySelectorAll('[data-n]').forEach(el => el.textContent = N[el.dataset.n]);
 
 const home = $('#home'), edEl = $('#ed');

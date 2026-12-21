@@ -639,3 +639,19 @@ input[type=range]::-moz-range-track{height:4px;background:var(--c3)}
 .ed-sec{display:flex;flex-direction:column;gap:2px}
 .ed-sec>.ed-sub{margin:8px 2px 4px}.ed-sec>.ed-sub:first-child{margin-top:0}
 .ed-sec[hidden]{display:none}
+
+/* قسم البكسل */
+.px-strip{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 10px}.px-strip::-webkit-scrollbar{display:none}
+.px-strip button,.ed-grid.px button{flex:none;width:82px;display:flex;flex-direction:column;gap:5px;padding:5px 5px 7px;border:1px solid var(--line);border-radius:var(--r-m);background:rgba(5,12,14,.45);color:var(--ink);font:500 10.5px var(--f);text-align:center}
+.ed-grid.px button{width:auto}
+.px-strip canvas,.ed-grid.px canvas{display:block;width:100%;height:auto;aspect-ratio:3/4;border-radius:var(--r-s);background:var(--c1)}
+.px-strip span,.ed-grid.px span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.px-strip button.on,.ed-grid.px button.on{border-color:var(--on);background:var(--on-bg);color:var(--on)}
+.px-ctl{padding-bottom:6px}
+.px-pals{display:flex;gap:9px;overflow-x:auto;scrollbar-width:none;padding:4px 2px 12px}.px-pals::-webkit-scrollbar{display:none}
+.px-pals button{flex:none;width:46px;height:30px;border-radius:9px;border:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.px-pals button.on{box-shadow:0 0 0 2px var(--c0),0 0 0 4px var(--on)}
+.pxadd{display:flex;width:100%;height:42px;margin:0 0 8px;align-items:center;justify-content:center;gap:7px;border:1.5px dashed rgba(233,147,32,.6);border-radius:var(--r-m);background:rgba(233,147,32,.08);color:var(--on);font:600 13px var(--f)}.pxadd svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.ed-clip .pxm{position:absolute;top:0;bottom:0;pointer-events:none;background-size:8px 8px;background-image:conic-gradient(rgba(233,147,32,.95) 25%,transparent 0 50%,rgba(233,147,32,.6) 0 75%,transparent 0);max-width:50%}
+.ed-clip .pxm.i{left:0;-webkit-mask:linear-gradient(90deg,#000,transparent);mask:linear-gradient(90deg,#000,transparent)}.ed-clip .pxm.o{right:0;-webkit-mask:linear-gradient(270deg,#000,transparent);mask:linear-gradient(270deg,#000,transparent)}
+@media (min-width:700px) and (min-height:600px){.px-strip button{width:104px;font-size:12px}}

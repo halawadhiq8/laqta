@@ -18,23 +18,65 @@
 
     // ---------------------------------------------------------------- رسم صورة السيارة
     // يرسم الصورة بمركز (cx,cy) وعرض w (أو ارتفاع للصورة من فوق) ويرجّع دالة تحوّل نسب الصورة لإحداثيات
+    // «كراجي»: كل سيارة لها صور (side / front / top) وأماكن كفراتها. fj هي سيارة المستخدم الأصلية
+    const FJ = { side: IM.side, front: IM.front, top: IM.top, wf: .2215, wr: .7935, wy: .797, wrad: .0885 };
+    G.CARS = G.CARS || {}; G.CARNOW = G.CARNOW || 'fj';
+    const carOf = id => { const k = id || G.CARNOW; return k !== 'fj' && G.CARS[k] || FJ; };
+    // يرجّع صورة السيارة المختارة للزاوية المطلوبة، وإذا ما فيها هالزاوية ياخذ أقرب وحدة موجودة
+    function carPic(id, view) { const m = carOf(id); const v = m[view] ? view : m.side ? 'side' : m.front ? 'front' : 'top'; const i = G.IMG[m[v]]; return { im: i && i.width ? i : null, m, v }; }
+    const isView = v => v === 'side' || v === 'front' || v === 'top';
     function car(c, view, cx, cy, size, o) {
-      o = o || {}; const im = img(view);
+      o = o || {}; const p = o.plain ? {} : (G.CUR || {}), mine = isView(view), id = o.car !== undefined ? o.car : p.car;
+      const cp = mine ? carPic(id, view) : null, im = mine ? cp.im : img(view), m = cp ? cp.m : FJ, V = cp ? cp.v : view;
       const ar = im ? im.width / im.height : (view === 'top' ? .44 : view === 'front' ? 1 : 2.09);
       let w = size, h = size / ar; if (view === 'top' || view === 'shocks') { h = size; w = size * ar; }
-      const x = cx - w / 2, y = cy - h / 2;
-      if (o.shadow !== false && view !== 'top') { const g = c.createRadialGradient(cx, y + h, 0, cx, y + h, w * .55); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.save(); c.translate(0, 0); c.scale(1, .12); c.fillStyle = g; c.fillRect(cx - w * .6, (y + h) / .12 - w * .55, w * 1.2, w * 1.1); c.restore(); }
-      if (im) { c.save(); if (o.alpha != null) c.globalAlpha *= o.alpha; c.drawImage(o.tint ? tinted(im, o.tint) : im, x, y, w, h); c.restore(); }
-      else { c.strokeStyle = 'rgba(255,255,255,.5)'; c.setLineDash([12, 10]); c.lineWidth = 4; rr(c, x, y, w, h, 20); c.stroke(); c.setLineDash([]); }
-      return { x, y, w, h, P: (fx, fy) => [x + fx * w, y + fy * h] };
+      if (mine && m !== FJ) { const mh = view === 'side' ? size * .72 : size * 1.25, mw = view === 'top' ? size * .95 : size * 1.25; const f = Math.min(1, mh / h, mw / w); w *= f; h *= f; }
+      const z = (p.carZ == null ? 100 : p.carZ) / 100; w *= z; h *= z; cx += p.carX || 0; cy += p.carY || 0; if (mine && p.carBob) cy += Math.sin((G.NOW || 0) * 34) * p.carBob * .12 + Math.sin((G.NOW || 0) * 7) * p.carBob * .2;
+      const x = cx - w / 2, y = cy - h / 2, rot = (p.carR || 0) * Math.PI / 180, flip = !!p.carFlip !== !!o.flip, sh = p.carSh == null ? 45 : p.carSh;
+      if (o.shadow !== false && view !== 'top' && sh > 0) { const g = c.createRadialGradient(cx, y + h, 0, cx, y + h, w * .55); g.addColorStop(0, `rgba(0,0,0,${sh / 100})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.save(); c.scale(1, .12); c.fillStyle = g; c.fillRect(cx - w * .6, (y + h) / .12 - w * .55, w * 1.2, w * 1.1); c.restore(); }
+      if (im) {
+        c.save(); c.globalAlpha *= (o.alpha == null ? 1 : o.alpha) * (p.carOp == null ? 1 : p.carOp / 100); c.translate(cx, cy); if (rot) c.rotate(rot); if (flip) c.scale(-1, 1); if (m.flip) c.scale(-1, 1);
+        const s = styled(im, p, o.tint); c.drawImage(s.im, -w / 2 - s.pad * w, -h / 2 - s.pad * w, w * (1 + s.pad * 2), h + s.pad * w * 2);
+        // الكفرات تلف: دائرة الكفر نفسها من الصورة تندار حول مركزها
+        const sp = (o.spin || 0) + (p.carSpin || 0) * (G.NOW || 0);
+        if (sp && V === 'side' && m.wrad) [m.wf, m.wr].forEach(f => { const fx = m.flip ? 1 - f : f, wx = (fx - .5) * w, wy = (m.wy - .5) * h, R = m.wrad * w; c.save(); c.beginPath(); c.arc(wx, wy, R, 0, TAU); c.clip(); c.translate(wx, wy); c.rotate(m.flip ? sp : -sp); c.translate(-wx, -wy); c.drawImage(s.im, -w / 2 - s.pad * w, -h / 2 - s.pad * w, w * (1 + s.pad * 2), h + s.pad * w * 2); c.restore(); });
+        c.restore();
+      } else { c.strokeStyle = 'rgba(255,255,255,.5)'; c.setLineDash([12, 10]); c.lineWidth = 4; rr(c, x, y, w, h, 20); c.stroke(); c.setLineDash([]); }
+      // النقاط مكتوبة على مقاس فوفو: نمطّها عشان توقع على كفرات السيارة الثانية
+      const warp = fx => m === FJ || V !== 'side' || !m.wf ? fx : fx < .21 ? fx / .21 * m.wf : fx < .8 ? m.wf + (fx - .21) / .59 * (m.wr - m.wf) : m.wr + (fx - .8) / .2 * (1 - m.wr);
+      const P = (fx, fy) => { let u = view === 'side' ? warp(fx) : fx; if (flip) u = 1 - u; const dx = (u - .5) * w, dy = (fy - .5) * h; return rot ? [cx + dx * Math.cos(rot) - dy * Math.sin(rot), cy + dx * Math.sin(rot) + dy * Math.cos(rot)] : [cx + dx, cy + dy]; };
+      const inv = (X, Y) => { let dx = X - cx, dy = Y - cy; if (rot) [dx, dy] = [dx * Math.cos(rot) + dy * Math.sin(rot), -dx * Math.sin(rot) + dy * Math.cos(rot)]; let u = dx / w + .5; if (flip) u = 1 - u; if (view === 'side' && m !== FJ && V === 'side' && m.wf) u = u < m.wf ? u / m.wf * .21 : u < m.wr ? .21 + (u - m.wf) / (m.wr - m.wf) * .59 : .8 + (u - m.wr) / (1 - m.wr) * .2; return [clamp(u, 0, 1), clamp(dy / h + .5, 0, 1)]; };
+      return { x, y, w, h, im, flip, P, inv };
     }
     const TC = new Map();
-    function tinted(im, mode) { // blueprint / silhouette / glow
-      const key = im.src + mode; if (TC.has(key)) return TC.get(key); if (typeof document === 'undefined') return im;
-      const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const x = cv.getContext('2d');
-      if (mode === 'blueprint') { x.filter = 'grayscale(1) contrast(1.6) brightness(1.25)'; x.drawImage(im, 0, 0); x.filter = 'none'; x.globalCompositeOperation = 'multiply'; x.fillStyle = '#5FB4FF'; x.fillRect(0, 0, cv.width, cv.height); x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0); }
-      else { x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = mode; x.fillRect(0, 0, cv.width, cv.height); }
-      TC.set(key, cv); return cv;
+    const keep = (k, v) => { TC.set(k, v); if (TC.size > 60) TC.delete(TC.keys().next().value); return v; };
+    const cnv = (w, h) => { const v = document.createElement('canvas'); v.width = w; v.height = h; return v; };
+    function tinted(im, mode) { // blueprint / pop / silhouette
+      const key = (im.src || im.__k) + mode; if (TC.has(key)) return TC.get(key); if (typeof document === 'undefined') return im;
+      const cv = cnv(im.width, im.height), x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+      if (mode === 'blueprint' || mode === 'gray' || mode.slice(0, 4) === 'duo:') { // بالبكسل مباشرة، لأن سفاري ما يدعم فلاتر الكانفس
+        const D = x.getImageData(0, 0, cv.width, cv.height), d = D.data, hx = s => { const n = parseInt(s.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
+        const [A, B] = mode === 'blueprint' ? [[8, 30, 66], [140, 205, 255]] : mode === 'gray' ? [[0, 0, 0], [255, 255, 255]] : mode.slice(4).split(',').map(hx), kc = mode === 'gray' ? 1.1 : 1.5;
+        for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; let l = (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) / 255; l = clamp((l - .4) * kc + .5, 0, 1); d[i] = A[0] + (B[0] - A[0]) * l; d[i + 1] = A[1] + (B[1] - A[1]) * l; d[i + 2] = A[2] + (B[2] - A[2]) * l; }
+        x.putImageData(D, 0, 0); }
+      else { x.globalCompositeOperation = 'source-in'; x.fillStyle = mode; x.fillRect(0, 0, cv.width, cv.height); }
+      cv.__k = key; return keep(key, cv);
+    }
+    // ألوان السيارة + الإطار + التوهج: تنحسب مرة وتنحفظ، وترجع الهامش كنسبة من العرض
+    function styled(im, p, tint) {
+      const br = p.carBr || 0, co = p.carCo || 0, sa = p.carSa || 0, hu = p.carHu || 0, out = p.carOut || 0, gl = p.carGl || 0, col = br || co || sa || hu;
+      if (!col && !out && !gl || typeof document === 'undefined') return { im: tint ? tinted(im, tint) : im, pad: 0 };
+      const key = [im.src || im.__k, tint, br, co, sa, hu, out, p.carOutC, gl, p.carGlC].join('~'); if (TC.has(key)) return TC.get(key);
+      const f = Math.min(1, 1200 / Math.max(im.width, im.height)), w = Math.round(im.width * f), h = Math.round(im.height * f), src = tint ? tinted(im, tint) : im; let b = cnv(w, h), x = b.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, w, h);
+      if (col) { const D = x.getImageData(0, 0, w, h), d = D.data, a = hu * Math.PI / 180, C = Math.cos(a), Z = Math.sin(a), kc = 1 + co / 100, kb = 1 + br / 100, ks = 1 + sa / 100;
+        const M = [.213 + C * .787 - Z * .213, .715 - C * .715 - Z * .715, .072 - C * .072 + Z * .928, .213 - C * .213 + Z * .143, .715 + C * .285 + Z * .14, .072 - C * .072 - Z * .283, .213 - C * .213 - Z * .787, .715 - C * .715 + Z * .715, .072 + C * .928 + Z * .072];
+        for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; let r = d[i], g = d[i + 1], u = d[i + 2]; if (hu) { const R = r * M[0] + g * M[1] + u * M[2], Q = r * M[3] + g * M[4] + u * M[5]; u = r * M[6] + g * M[7] + u * M[8]; r = R; g = Q; } const l = r * .3 + g * .59 + u * .11; d[i] = ((l + (r - l) * ks) * kb - 128) * kc + 128; d[i + 1] = ((l + (g - l) * ks) * kb - 128) * kc + 128; d[i + 2] = ((l + (u - l) * ks) * kb - 128) * kc + 128; }
+        x.putImageData(D, 0, 0); }
+      const pad = Math.ceil(out + gl * 1.6) + 2, v = cnv(w + pad * 2, h + pad * 2), y = v.getContext('2d');
+      const sil = c2 => { const s = cnv(w, h), q = s.getContext('2d'); q.drawImage(b, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = c2; q.fillRect(0, 0, w, h); return s; };
+      if (gl) { y.save(); y.shadowColor = p.carGlC || '#E99320'; y.shadowBlur = gl; const s = sil(p.carGlC || '#E99320'); y.drawImage(s, pad, pad); y.drawImage(s, pad, pad); y.restore(); }
+      if (out) { const s = sil(p.carOutC || '#FFFFFF'); for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; y.drawImage(s, pad + Math.cos(a) * out, pad + Math.sin(a) * out); } }
+      y.drawImage(b, pad, pad); return keep(key, { im: v, pad: pad / w });
     }
     // أماكن القطع على صور سيارة المستخدم (نسب من الصورة)
     const SPOTS = {
@@ -72,6 +114,7 @@
         [[A.filter(a => a.fy < .5), -1], [A.filter(a => a.fy >= .5), 1]].forEach(([row, s]) => { row.sort((a, b) => a.x0 - b.x0); const n = row.length;
           row.forEach((a, j) => { a.x1 = clamp(n === 1 ? a.x0 : -380 + 760 * j / (n - 1), -400, 400); a.y1 = s < 0 ? r.y - 70 - (j % 2) * 96 : r.y + r.h + 70 + (j % 2) * 96; a.al = 'center'; }); });
       }
+      if (G.EDIT && c.getTransform) G.DOTS = { id: G.EDIT, m: c.getTransform(), r, a: A.map(a => ({ i: a.i, x: a.x0, y: a.y0 })) };
       A.forEach(a => label(c, a.x0, a.y0, a.x1, a.y1, a.txt, st, clamp((k.lt - (delay || .4) - a.i * gap) / .6, 0, 1), font, a.i + 1, a.al));
     }
     function dust(c, x, y, k, n, col, dir) { for (let i = 0; i < n; i++) { const u = (k.lt * .9 + rnd(i)) % 1; c.fillStyle = hexA(col, .35 * (1 - u)); c.beginPath(); c.arc(x + dir * u * 260 + (rnd(i + 3) - .5) * 60, y - u * 90 * rnd(i + 5), 14 + u * 60 * rnd(i + 7), 0, TAU); c.fill(); } }
@@ -82,6 +125,7 @@
     }
     function lockIcon(c, key, x, y, h, col) { const im = img(key); if (!im) return; const w = h * im.width / im.height; c.drawImage(tinted(im, col), x - w / 2, y - h / 2, w, h); }
     const S = (style, accent) => ({ style, accent });
+    G.KIT = { car, carPic, tinted, styled, label, layout, dust, dim, ltr, panel, pair, items, fmt, S };
 
     const N = {
       // ---------------------------------------------------------------- ١) دخول السيارة
@@ -94,7 +138,7 @@
           if (p.enter === 'right') dx = (1 - q) * 1300; if (p.enter === 'left') dx = -(1 - q) * 1300; if (p.enter === 'rise') dy = (1 - q) * 900; if (p.enter === 'zoom') { sc = .2 + .8 * q; al = q; } if (p.enter === 'drop') { const b = E.elastic(clamp(k.lt / 1.1, 0, 1)); dy = -(1 - b) * 700; } if (p.enter === 'fade') al = q;
           const moving = (p.enter === 'right' || p.enter === 'left') && k.lt < .9, dir = p.enter === 'left' ? -1 : 1;
           if (p.lines && moving) for (let i = 0; i < 14; i++) { c.fillStyle = `rgba(255,255,255,${.25 * (1 - q)})`; c.fillRect(dx + dir * (200 + rnd(i) * 500), -200 + rnd(i + 4) * 320, 300 + rnd(i + 2) * 400, 4); }
-          c.save(); c.translate(dx, dy); c.scale(sc, sc); c.globalAlpha *= al; const r = car(c, p.view, 0, 0, p.size);
+          c.save(); c.translate(dx, dy); c.scale(sc, sc); c.globalAlpha *= al; const r = car(c, p.view, 0, 0, p.size, { spin: moving || q > .98 ? q * 1300 / (p.size * .0885) : 0 });
           if (p.dust && p.view === 'side' && k.lt < 1.6) dust(c, r.x + r.w * (dir > 0 ? .95 : .05), r.y + r.h * .95, k, 18, '#C9A97A', dir);
           c.restore();
           const tq = E.out((k.lt - .7) / .5); if (tq > 0 && p.title) { c.save(); c.globalAlpha *= tq; const ty = (p.view === 'top' ? p.size / 2 : p.size / (p.view === 'front' ? 2 : 4.2)) + 70; T(c, p.title, 0, ty + (1 - tq) * 30, { font: p.font, size: 110, color: p.accent, stroke: '#000' }); if (p.sub) T(c, p.sub, 0, ty + 95, { font: 'Tajawal', size: 44, color: '#fff', stroke: '#000' }); c.restore(); }
@@ -271,7 +315,7 @@
       fofo_product: { name: 'عرض قطعة', cat: CAT, icon: '📦', y: 0.32, dur: 5, sfx: 'pop',
         fields: [['image', 'صورة القطعة (من مكتبتك)', 'image'], ['part', 'أو اختر', 'sel', { shocks: 'مساعدات Ironman', ironman: 'شعار Ironman', warranty: 'شارة الضمان', custom: 'الصورة اللي فوق' }], ['title', 'اسم القطعة', 'text'], ['specs', 'المميزات (بكل سطر)', 'area'], ['price', 'السعر', 'text'], ['bg', 'لون البطاقة', 'color'], ['accent', 'اللون', 'color'], ['font', 'الخط', FONT]],
         def: { image: '', part: 'shocks', title: 'Ironman Foam Cell Pro', specs: 'رفع ٢ إنش\nراحة على الطرق الوعرة\nضمان ٤ سنوات', price: '', bg: '#0F1410', accent: '#8BE01E', font: 'Tajawal' },
-        draw(c, p, k) { const im = p.part === 'custom' ? G.IMG[p.image] : img(p.part); const sp = items(p.specs), H = 640 + sp.length * 70;
+        draw(c, p, k) { const im = G.IMG[p.image] || (p.part === 'custom' ? null : img(p.part)); const sp = items(p.specs), H = 640 + sp.length * 70;
           panel(c, -460, -H / 2, 920, H, p.bg, .9, 40); c.fillStyle = p.accent; rr(c, -460, -H / 2, 920, 12, 6); c.fill();
           if (im && im.width) { const q = E.back(clamp(k.lt / .5, 0, 1)), mh = 420, mw = Math.min(820, mh * im.width / im.height), hh = mw * im.height / im.width; c.save(); c.translate(0, -H / 2 + 60 + mh / 2); c.scale(q, q); c.translate(0, Math.sin(k.lt * 2) * 8); c.drawImage(im, -mw / 2, -hh / 2, mw, hh); c.restore(); }
           T(c, p.title, 0, -H / 2 + 530, { font: p.font, size: 56, color: '#fff', maxW: 860 });
@@ -301,7 +345,7 @@
         def: { dir: 'rl', size: 900, dust: true, blur: true },
         draw(c, p, k) { const u = E.inOut(k.lt / k.d), s = p.dir === 'rl' ? 1 : -1, x = s * (1 - 2 * u) * (540 + p.size / 2 + 50);
           if (p.blur) for (let i = 1; i <= 4; i++) { c.save(); c.globalAlpha *= .12; c.translate(x + s * i * 40, 0); if (s < 0) c.scale(-1, 1); car(c, 'side', 0, 0, p.size, { shadow: false }); c.restore(); }
-          c.save(); c.translate(x, Math.sin(k.lt * 22) * 3); if (s < 0) c.scale(-1, 1); const r = car(c, 'side', 0, 0, p.size); if (p.dust) dust(c, r.x + r.w * .98, r.y + r.h * .95, k, 22, '#C9A97A', 1); c.restore(); } },
+          c.save(); c.translate(x, Math.sin(k.lt * 22) * 3); if (s < 0) c.scale(-1, 1); const r = car(c, 'side', 0, 0, p.size, { spin: u * (1080 + p.size + 100) / (p.size * .0885) }); if (p.dust) dust(c, r.x + r.w * .98, r.y + r.h * .95, k, 22, '#C9A97A', 1); c.restore(); } },
       fofo_tow: { name: 'قوة السحب', cat: CAT, icon: '🪝', y: 0.33, dur: 4.5, sfx: 'riser',
         fields: [['value', 'قدرة السحب', 'text'], ['label', 'الوصف', 'text'], ['winch', 'قوة الونش', 'text'], ['accent', 'اللون', 'color'], ['size', 'حجم السيارة', 'num', 300, 1200, 10], ['font', 'الخط', FONT]],
         def: { value: '٢٬٢٦٨ كغ', label: 'قدرة السحب', winch: 'ونش Ironman ١٢٬٠٠٠ باوند', accent: '#FF9F0A', size: 760, font: 'Tajawal' },

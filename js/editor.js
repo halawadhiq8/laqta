@@ -3,6 +3,7 @@
    والتصدير من الكانفس نفسه مع الصوت (المقاطع + الموسيقى + المؤثرات). كل شي يصير على الجهاز. */
 import {LOOKS, GROUPS, NOTES, lut as lookLut, process as gradePx} from './looks.js';
 import {BGS} from './bgs.js';
+import * as GAR from './garage.js';
 const G = window.MontajiGFX;
 // بدون إيموجي نهائياً: أي نص ينرسم بالكانفس (موشن، كابشن، نصوص المستخدم) ينشال منه الإيموجي
 const EMO = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u20E3\u200D]/gu;
@@ -23,7 +24,10 @@ rings burstshapes orbit waves scribble chevrons corners blob sparkles textring s
 wipe circlewipe barstr whip zoomburst diamonds inktr slidetr whiteflash blackfade
 gmap mappin route distance coords compass placetitle loctag weather placeinfo review stamp elevation localtime roadsign earthzoom hours gmap_desert gmap_camp route_plane
 rig tirepsi incline difflock fourwd angles wading recovery terrain difficulty buildsheet track fuel tripstats winch camp lift softsand tiresize gaugecluster`.split(/\s+/);
-export const LIB = new Set([...CAR, ...GEN].filter(k => G.TYPES[k]));
+const MINE = ['logo', 'watermark', 'logo_sticker', 'logo_circle', 'logo_shine', 'logo_spin', 'logo_end', 'photo_card', 'photo_polaroid', 'fofo_product_custom'];
+// الجديد يطلع أول كل قسم
+export const LIB = new Set([...(G.NEWCAR || []), ...CAR, ...(G.NEWGEN || []), ...GEN, ...MINE].filter(k => G.TYPES[k]));
+const NOCAR = /^fofo_(lock|shocks|brand|warranty|product)/, isCarT = k => !!G.TYPES[k] && G.TYPES[k].cat === 'سيارتي' && !NOCAR.test(k);
 // صور السيارة المفرّغة لازم تتحمل قبل الرسم
 G.IMG = G.IMG || {};
 const imgReady = Promise.all((G.PRELOAD || []).map(u => new Promise(r => { const i = new Image(); i.onload = i.onerror = () => r(); i.src = u; G.IMG[u] = i; })));
@@ -44,6 +48,7 @@ const I = {
   tr:'<path d="M21 17l-18 0"/><path d="M6 10l-3 -3l3 -3"/><path d="M3 7l18 0"/><path d="M18 20l3 -3l-3 -3"/>',
   movie:'<path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M8 4l0 16"/><path d="M16 4l0 16"/><path d="M4 8l4 0"/><path d="M4 16l4 0"/><path d="M4 12l16 0"/><path d="M16 8l4 0"/><path d="M16 16l4 0"/>',
   photo:'<path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12z"/><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5"/><path d="M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3"/>',
+  car:'<path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6m-6 -6h15m-6 0v-5"/>',
   plus:'<path d="M12 5l0 14"/><path d="M5 12l14 0"/>',
   bg:'<path d="M4 8l4 -4"/><path d="M14 4l-10 10"/><path d="M4 20l16 -16"/><path d="M20 10l-10 10"/><path d="M20 16l-4 4"/>',
   left:'<path d="M15 6l-6 6l6 6"/>', right:'<path d="M9 6l6 6l-6 6"/>', back:'<path d="M9 6l6 6l-6 6"/>',
@@ -190,7 +195,7 @@ export function createEditor(root, opts){
     <div class="ed-tlw"><div class="ed-tl" dir="ltr"><div class="ed-ruler"></div><div class="ed-track"></div><div class="ed-lane" data-lane="v"></div><div class="ed-lane" data-lane="a"></div></div><i class="ed-head"></i></div>
     <div class="ed-panel" hidden></div>
     <div class="ed-tools"></div>
-    <input type="file" id="fMedia" accept="video/*,image/*" multiple hidden><input type="file" id="fCube" accept=".cube,.CUBE" hidden><input type="file" id="fMusic" accept="audio/*,video/*" hidden>`;
+    <input type="file" id="fMedia" accept="video/*,image/*" multiple hidden><input type="file" id="fCar" accept="image/png,image/webp,image/*" hidden><input type="file" id="fPic" accept="image/*" hidden><input type="file" id="fCube" accept=".cube,.CUBE" hidden><input type="file" id="fMusic" accept="audio/*,video/*" hidden>`;
   const ruler = $('.ed-ruler'), cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('.ed-stage'), tl = $('.ed-tl'), track = $('.ed-track'), laneV = $('[data-lane="v"]'), laneA = $('[data-lane="a"]'), panel = $('.ed-panel'), tools = $('.ed-tools'), hint = $('.ed-hint'), under = $('.ed-under');
 
   // ---------- WebGL2 (كانفس مخفي، ونرسمه على الكانفس الظاهر) ----------
@@ -381,11 +386,11 @@ export function createEditor(root, opts){
     const [a, ty, sg] = P.mode === 'photo' ? [0, 0, 1] : trAmt(); gl.uniform1f(U.tr, a); gl.uniform1i(U.trT, ty); gl.uniform1f(U.trS, sg); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   // مقياس الموشن والكابشن: مصممة على 1080 عرض
   const unit = (W, H) => Math.min(W / 1080, H / 1080 * .9);
-  function drawOver(c2, W, H, time){ const Uu = unit(W, H);
+  function drawOver(c2, W, H, time){ const Uu = unit(W, H); G.EDIT = sel && sel.k === 'item' && !exporting ? sel.id : null; G.DOTS = null;
     for(const g of P.items){ const lt = time - g.at; if(lt < 0 || lt > g.dur) continue;
       if(g.kind === 'cap'){ drawCap(c2, g, lt, W, H, Uu); continue; }
       const d = G.TYPES[g.type]; if(!d) continue; drawG(c2, g, W, H, time, Uu);
-      if(sel && sel.k === 'item' && sel.id === g.id && !exporting && !d.full){ c2.save(); c2.strokeStyle = 'rgba(233,147,32,.95)'; c2.setLineDash([6, 5]); c2.lineWidth = 2; const r = 60 * Uu * (g.scale || 1) + 20; c2.strokeRect(g.x * W - r, g.y * H - r * .6, r * 2, r * 1.2); c2.restore(); } } }
+      if(sel && sel.k === 'item' && sel.id === g.id && !exporting && !d.full){ c2.save(); c2.strokeStyle = 'rgba(233,147,32,.95)'; c2.setLineDash([6, 5]); c2.lineWidth = Math.max(2, W / 360); const b = itemBox(g); if(b){ const q = W * .012; c2.strokeRect(b[0] * W - q, b[1] * H - q, (b[2] - b[0]) * W + q * 2, (b[3] - b[1]) * H + q * 2); } c2.restore(); } } }
   function drawG(c2, g, W, H, time, Uu){ const d = G.TYPES[g.type]; if(!d) return; const gg = Object.assign({}, g, {os:g.at, oe:g.at + g.dur});
     try{ if(d.full){ c2.save(); c2.scale(W / 1080, H / 1920); G.draw(c2, time, gg, 1, 'Tajawal'); c2.restore(); }
       else { gg.x = g.x * W / (1080 * Uu); gg.y = g.y * H / (1920 * Uu); G.draw(c2, time, gg, Uu, 'Tajawal'); } }catch(e){ console.warn('gfx', g.type, e); } }
@@ -405,7 +410,7 @@ export function createEditor(root, opts){
   addEventListener('error', e => lqErr('js', e.error || e.message)); addEventListener('unhandledrejection', e => lqErr('promise', e.reason));
   function dbg(){ const el = root.querySelector('.ed-dbg'); if(!dbgOn){ if(el) el.hidden = true; return; } const n = performance.now(); if(n - dbgLast < 200) return; dbgLast = n;
     const c = P.clips[ci], s = c && SRC[c.s], v = s && s.kind === 'vid' ? s.el : null;
-    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v33${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
+    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v34${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
   let raf = 0; function loop(now){ raf = requestAnimationFrame(loop); dbgFr++; if(root.hidden && !exporting) return; try{ step(now); }catch(e){ lqErr('step', e); } try{ if(playing || dirtyF || anim()){ dirtyF = false; render(); } }catch(e){ lqErr('render', e); } try{ if(playing) syncUI(); }catch(e){ lqErr('ui', e); } dbg(); }
   raf = requestAnimationFrame(loop);
 
@@ -496,16 +501,30 @@ export function createEditor(root, opts){
     lane.addEventListener('pointerup', end); lane.addEventListener('pointercancel', end); });
 
   // ---------- اللمس على الصورة: يختار ويسحب الموشن والكابشن ----------
-  let mdrag = null, pk = 0, saved = null;
-  const hitItem = (x, y) => { const tt = P.mode === 'photo' ? PHOTO_T : t; let best = null, bd = .1; for(const g of P.items){ if(tt < g.at || tt > g.at + g.dur) continue; const d = G.TYPES[g.type]; if(d && d.full) continue;
-    const gx = g.kind === 'cap' ? .5 : g.x, gy = g.kind === 'cap' ? P.cap.y : g.y, dd = Math.hypot(x - gx, (y - gy) * .7); if(dd < bd){ bd = dd; best = g; } } return best; };
-  cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, g = hitItem(x, y);
+  let mdrag = null, pk = 0, saved = null; const PT = new Map(); let pinch = null;
+  // حدود العنصر الحقيقية: نرسمه صغير على كانفس مخفي ونقرا بكسلاته
+  const HW = 108, hitC = document.createElement('canvas'); hitC.width = HW; const hitX = hitC.getContext('2d', {willReadFrequently:true});
+  function itemPix(g){ const H = Math.max(20, Math.round(HW * cv.height / cv.width)); if(hitC.height !== H) hitC.height = H; hitX.clearRect(0, 0, HW, H); const ed = G.EDIT; G.EDIT = null; drawG(hitX, g, HW, H, P.mode === 'photo' ? PHOTO_T : t, unit(HW, H)); G.EDIT = ed; return {d:hitX.getImageData(0, 0, HW, H).data, H}; }
+  function itemBox(g){ const {d, H} = itemPix(g); let x0 = HW, y0 = H, x1 = -1, y1 = -1; for(let y = 0; y < H; y++) for(let x = 0; x < HW; x++) if(d[(y * HW + x) * 4 + 3] > 40){ if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; } return x1 < 0 ? null : [x0 / HW, y0 / H, (x1 + 1) / HW, (y1 + 1) / H]; }
+  const hitItem = (x, y) => { const tt = P.mode === 'photo' ? PHOTO_T : t; for(let i = P.items.length - 1; i >= 0; i--){ const g = P.items[i]; if(tt < g.at || tt > g.at + g.dur) continue;
+      if(g.kind === 'cap'){ if(Math.abs(y - P.cap.y) < .06) return g; continue; } const d = G.TYPES[g.type]; if(!d || d.full) continue;
+      const {d:px, H} = itemPix(g), X = Math.round(x * HW), Y = Math.round(y * H); for(let dy = -3; dy <= 3; dy++) for(let dx = -3; dx <= 3; dx++){ const u = X + dx, w = Y + dy; if(u >= 0 && w >= 0 && u < HW && w < H && px[(w * HW + u) * 4 + 3] > 40) return g; } } return null; };
+  const cvPt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  const pinchOf = () => { const [a, b] = [...PT.values()], r = cv.getBoundingClientRect(), dx = (b[0] - a[0]) * r.width, dy = (b[1] - a[1]) * r.height; return {d:Math.hypot(dx, dy) || 1, a:Math.atan2(dy, dx) * 180 / Math.PI, x:(a[0] + b[0]) / 2, y:(a[1] + b[1]) / 2}; };
+  cv.addEventListener('pointerdown', e => { const [x, y] = cvPt(e); PT.set(e.pointerId, [x, y]); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+    const s0 = selItem(); if(PT.size === 2){ clearTimeout(pk); const g = (mdrag && mdrag.g) || s0; if(g && g.kind !== 'cap' && !(G.TYPES[g.type] || {}).full){ pause(); mdrag = null; pinch = {g, ...pinchOf(), sc:g.scale || 1, rot:g.rot || 0, gx:g.x, gy:g.y}; } return; }
+    // نقاط الشرح (لما العنصر مختار)
+    if(s0 && G.DOTS && G.DOTS.id === s0.id && !playing){ const D = G.DOTS, X = x * cv.width, Y = y * cv.height, k = cv.width / cv.getBoundingClientRect().width; let b = null, bd = 24 * k; D.a.forEach(q => { const p = D.m.transformPoint(new DOMPoint(q.x, q.y)), dd = Math.hypot(p.x - X, p.y - Y); if(dd < bd){ bd = dd; b = q; } }); if(b){ mdrag = {g:s0, dot:b.i, m:D.m.inverse(), r:D.r, pid:e.pointerId, x, y}; return; } }
+    const g = hitItem(x, y);
     if(g){ if(!(sel && sel.k === 'item' && sel.id === g.id)){ sel = {k:'item', id:g.id}; renderTL(); tool(); }
-      pause(); mdrag = {g, x, y, gx:g.kind === 'cap' ? .5 : g.x, gy:g.kind === 'cap' ? P.cap.y : g.y, pid:e.pointerId}; try{ cv.setPointerCapture(e.pointerId); }catch(_){} dirtyF = true; return; }
+      pause(); mdrag = {g, x, y, gx:g.kind === 'cap' ? .5 : g.x, gy:g.kind === 'cap' ? P.cap.y : g.y, pid:e.pointerId}; dirtyF = true; return; }
     clearTimeout(pk); pk = setTimeout(() => { const c = P.clips[ci]; if(!c) return; saved = {g:c.g, fx:c.fx, lut:c.lut}; c.g = zeroG(); c.fx = zeroF(); c.lut = 'none'; dirtyF = true; say('الأصل'); }, 380); });
-  cv.addEventListener('pointermove', e => { if(!mdrag || e.pointerId !== mdrag.pid) return; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-    if(mdrag.g.kind === 'cap') P.cap.y = clamp(mdrag.gy + y - mdrag.y, .08, .95); else { mdrag.g.x = clamp(mdrag.gx + x - mdrag.x, 0, 1); mdrag.g.y = clamp(mdrag.gy + y - mdrag.y, 0, 1); } dirtyF = true; });
-  const cvEnd = () => { clearTimeout(pk); if(mdrag){ mdrag = null; commit(); } if(saved){ const c = P.clips[ci]; if(c) Object.assign(c, saved); saved = null; dirtyF = true; say(''); } };
+  cv.addEventListener('pointermove', e => { const [x, y] = cvPt(e); if(PT.has(e.pointerId)) PT.set(e.pointerId, [x, y]);
+    if(pinch && PT.size === 2){ const n = pinchOf(), g = pinch.g; g.scale = clamp(pinch.sc * n.d / pinch.d, .1, 4); let r = pinch.rot + n.a - pinch.a; r = ((r + 540) % 360) - 180; if(Math.abs(r) < 3) r = 0; g.rot = r; g.x = pinch.gx + n.x - pinch.x; g.y = pinch.gy + n.y - pinch.y; dirtyF = true; return; }
+    if(!mdrag || e.pointerId !== mdrag.pid) return;
+    if(mdrag.dot !== undefined){ const p = mdrag.m.transformPoint(new DOMPoint(x * cv.width, y * cv.height)), sp = Object.assign({}, mdrag.g.p.spots); sp[mdrag.dot] = mdrag.r.inv(p.x, p.y); mdrag.g.p.spots = sp; dirtyF = true; return; }
+    if(mdrag.g.kind === 'cap') P.cap.y = clamp(mdrag.gy + y - mdrag.y, .08, .95); else { mdrag.g.x = clamp(mdrag.gx + x - mdrag.x, -.4, 1.4); mdrag.g.y = clamp(mdrag.gy + y - mdrag.y, -.4, 1.4); } dirtyF = true; });
+  const cvEnd = e => { PT.delete(e.pointerId); clearTimeout(pk); if(pinch){ if(PT.size < 2){ pinch = null; commit(); if(cur === 'edit') view('edit'); } return; } if(mdrag){ mdrag = null; commit(); } if(saved){ const c = P.clips[ci]; if(c) Object.assign(c, saved); saved = null; dirtyF = true; say(''); } };
   cv.addEventListener('pointerup', cvEnd); cv.addEventListener('pointercancel', cvEnd);
   stage.addEventListener('click', e => { if(e.target === cv) return; if(sel){ sel = null; renderTL(); tool(); dirtyF = true; } });
 
@@ -518,7 +537,8 @@ export function createEditor(root, opts){
   const SFXI = [['done', 'check', 'تم'], ['sfxpick', 'bolt', 'الصوت'], ['svol', 'vol', 'العلو'], ['rm', 'trash', 'حذف']];
   const MUSI = [['done', 'check', 'تم'], ['mvol', 'vol', 'العلو'], ['music', 'swap', 'تغيير'], ['rm', 'trash', 'حذف']];
   let cur = '';
-  function toolList(){ if(!sel) return P.mode === 'photo' ? MAIN_P : MAIN_V; if(sel.k === 'clip') return P.mode === 'photo' ? MAIN_P : CLIP; if(sel.k === 'item'){ const g = selItem(); return g && g.kind === 'cap' ? CAPI : (P.mode === 'photo' ? ITEM.filter(x => x[0] !== 'time') : ITEM); } if(sel.k === 'sfx') return SFXI; return MUSI; }
+  const itemTools = g => { let L = P.mode === 'photo' ? ITEM.filter(x => x[0] !== 'time') : [...ITEM]; if(g && isCarT(g.type)) L = [L[0], ['carp', 'car', 'السيارة'], ...L.slice(1)]; return L; };
+  function toolList(){ if(!sel) return P.mode === 'photo' ? MAIN_P : MAIN_V; if(sel.k === 'clip') return P.mode === 'photo' ? MAIN_P : CLIP; if(sel.k === 'item'){ const g = selItem(); return g && g.kind === 'cap' ? CAPI : itemTools(g); } if(sel.k === 'sfx') return SFXI; return MUSI; }
   // نفس حلقات الواجهة: لون ونسبة لكل أداة
   const RING = {crop:['#4A7983', .75], adj:['#BD3F16', .82], lut:['#E99320', .7], motion:['#7DA7A6', .64], caps:['#E99320', .48], tr:['#4A7983', .7], sfx:['#BD3F16', .36], fx:['#7DA7A6', .55], music:['#E99320', .6], ratio:['#4A7983', .4], add:['#7DA7A6', .9], bg:['#BD3F16', .5]},
     RING_X = [['#BD3F16', .6], ['#7DA7A6', .5], ['#E99320', .7], ['#4A7983', .45]];
@@ -546,8 +566,13 @@ export function createEditor(root, opts){
   let colTab = 'light', hslI = 0, capDraft = '', xfK = 'z', adjK = 'exp', fxK = 'grain', lutMulti = false, lutG = 'pal', lutCat = 'iphone', lutBase = {}, convCo = '', gCat = '', sfxPick = null, sfxCat = (SLIB.cats[0] || [''])[0];
   const scope = () => P.mode === 'photo' ? '' : `<div class="ed-scope">${selClip() ? 'على هالمقطع بس' : P.clips.length > 1 ? 'على كل المقاطع · اختار مقطع من تحت عشان تعدله بروحه' : ''}</div>`;
   const slider = (v, a, b, lab, key = '') => `<div class="ed-sl"><input type="range" min="${a}" max="${b}" value="${v}" ${key ? `data-k="${key}"` : ''}><output>${lab}</output></div>`;
-  const cats = () => { const s = new Map([['سيارتي', []]]); Object.entries(G.TYPES).forEach(([k, d]) => { if(!LIB.has(k) || HIDE_T.has(k)) return; if(P.mode === 'photo' && (d.full || d.cat === 'انتقالات')) return; if(!s.has(d.cat)) s.set(d.cat, []); s.get(d.cat).push(k); }); if(!s.get('سيارتي').length) s.delete('سيارتي'); return s; };
+  const cats = () => { const s = new Map([['سيارتي', []]]); [...LIB].forEach(k => { const d = G.TYPES[k]; if(HIDE_T.has(k)) return; if(P.mode === 'photo' && (d.full || d.cat === 'انتقالات')) return; if(!s.has(d.cat)) s.set(d.cat, []); s.get(d.cat).push(k); }); if(!s.get('سيارتي').length) s.delete('سيارتي'); return s; };
   imgReady.then(() => { if(P && P.clips && P.clips.length) render(); });
+  function carsChanged(){ [...gCache.keys()].forEach(k => { if(isCarT(k)) gCache.delete(k); }); dirtyF = true; }
+  GAR.ready.then(() => { carsChanged(); if(cur === 'motion') view('motion'); });
+  $('#fCar').onchange = async e => { const f = e.target.files[0], to = carFor; e.target.value = ''; if(!f || !to) return; say('جاري تجهيز الصورة…'); let r = null; try{ r = to.v ? await GAR.addView(to.id, to.v, f) : await GAR.addCar(f); }catch(er){ lqErr('car', er); }
+    if(!r){ say('ما قدرت أفتح الصورة'); return; } if(!to.v && to.to && to.to !== 'now'){ const g = selItem(); if(g){ g.p[to.to] = r.id; commit(); } } else if(!to.v) garOpen = true; carsChanged(); view(cur); say(r.state === 'solid' ? 'الصورة فيها خلفية. اختار PNG بدون خلفية' : r.kept ? 'انضافت السيارة' : 'انضافت، بس ما انحفظت للمرة الجاية'); };
+  $('#fPic').onchange = e => { const f = e.target.files[0], g = selItem(), k = picFor; e.target.value = ''; if(!f || !g) return; const i = new Image(), id = 'pic:' + uid(); i.onload = () => { G.IMG[id] = i; g.p[k] = id; dirtyF = true; commit(); view(cur); }; i.onerror = () => say('ما قدرت أفتح الصورة'); i.src = URL.createObjectURL(f); };
   function view(k){ cur = k; root.classList.toggle('pnl', !!k && !['time', 'sfx', 'sfxpick', 'svol', 'mvol', 'caps'].includes(k)); tools.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === k)); if(!k){ panel.hidden = true; layout(); return; }
     const c = target(); if(!c && k !== 'bg') return; let h = '';
     if(k === 'adj') h = scope() + colorPanel(c);
@@ -562,7 +587,8 @@ export function createEditor(root, opts){
     else if(k === 'mv') h = `<div class="ed-scope">حركة الكاميرا على المقطع (أحلى شي على الصور)</div><div class="ed-chips">${MOVES.map(([n, l]) => `<button data-mv="${n}" class="${c.mv === n ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     else if(k === 'ratio') h = `<div class="ed-chips">${RATIOS.map(([n, l]) => `<button data-rt="${n}" class="${P.ratio === n ? 'on' : ''}">${l}</button>`).join('')}</div><div class="ed-chips"><button data-fit="cover" class="${P.fit === 'cover' ? 'on' : ''}">ملء الإطار</button><button data-fit="contain" class="${P.fit === 'contain' ? 'on' : ''}">كامل بدون قص</button></div>`;
     else if(k === 'motion'){ const cs = cats(); if(!gCat || !cs.has(gCat)) gCat = [...cs.keys()][0];
-      h = `<div class="ed-chips sm">${[...cs.keys()].map(n => `<button data-gc="${esc(n)}" class="${n === gCat ? 'on' : ''}">${esc(n)}</button>`).join('')}</div><div class="ed-grid">${cs.get(gCat).map(tk => { const d = G.TYPES[tk]; return `<button data-gt="${tk}" class="${tk === lastGt && P.items.some(x => x.id === lastGid) ? 'on' : ''}"><canvas data-gth="${tk}" width="200" height="200"></canvas><span>${esc(d.name)}</span></button>`; }).join('')}</div>`; }
+      h = `<div class="ed-chips sm">${[...cs.keys()].map(n => `<button data-gc="${esc(n)}" class="${n === gCat ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>${gCat === 'سيارتي' ? carStrip(G.CARNOW, 'now') + (garOpen && G.CARS[G.CARNOW] ? garageForm(G.CARNOW) : '') : ''}<div class="ed-grid">${cs.get(gCat).map(tk => { const d = G.TYPES[tk]; return `<button data-gt="${tk}" class="${tk === lastGt && P.items.some(x => x.id === lastGid) ? 'on' : ''}"><canvas data-gth="${tk}" width="200" height="200"></canvas><span>${esc(d.name)}</span></button>`; }).join('')}</div>`; }
+    else if(k === 'carp'){ const g = selItem(); if(!g) return view(''); h = carForm(g); }
     else if(k === 'edit'){ const g = selItem(); if(!g) return view(''); h = itemForm(g); }
     else if(k === 'time'){ const g = selItem(); if(!g) return view(''); h = `<div class="ed-row"><label>يبدأ</label>${slider(Math.round(g.at * 10), 0, Math.round(total() * 10), fmt(g.at), 'at')}</div><div class="ed-row"><label>المدة</label>${slider(Math.round(g.dur * 10), 3, Math.max(30, Math.round(total() * 10)), g.dur.toFixed(1) + ' ث', 'dur')}</div><div class="ed-chips"><button data-here>يبدأ عند الخط الأبيض</button></div>`; }
     else if(k === 'caps') h = `<div class="ed-scope">اكتب الكلام اللي ينقال بالفيديو، وأنا أقسمه وأوزعه على الوقت. بعدها تقدر تعدل كل جملة ووقتها من الشريط.</div><textarea class="ed-ta" id="capTxt" rows="4" placeholder="مثال: هلا والله، اليوم بوريكم أحلى مكان كشتة…">${esc(capDraft)}</textarea>
@@ -580,7 +606,7 @@ export function createEditor(root, opts){
     if(same){ sc.push(['', panel.scrollTop, 0, 0]); panel.querySelectorAll('*').forEach((el, i) => { if(el.scrollLeft || el.scrollTop) sc.push([el.className + '|' + i + '|' + el.childElementCount, el.scrollTop, el.scrollLeft]); }); }
     panel.innerHTML = h; panel.dataset.v = k; panel.hidden = false; layout();
     panel.querySelectorAll('canvas[data-bgth]').forEach(cv2 => BGS.find(x => x[0] === cv2.dataset.bgth)[2](cv2.getContext('2d'), cv2.width, cv2.height));
-    if(same){ panel.scrollTop = sc[0][1]; const all = panel.querySelectorAll('*'); sc.slice(1).forEach(([key, t, l]) => { const i = +key.split('|')[1], el = all[i]; if(el && el.className + '|' + i + '|' + el.childElementCount === key){ el.scrollTop = t; el.scrollLeft = l; } }); } if(k === 'lut') lutThumbs(); if(k === 'motion') gfxThumbs(); }
+    if(same){ panel.scrollTop = sc[0][1]; const all = panel.querySelectorAll('*'); sc.slice(1).forEach(([key, t, l]) => { const i = +key.split('|')[1], el = all[i]; if(el && el.className + '|' + i + '|' + el.childElementCount === key){ el.scrollTop = t; el.scrollLeft = l; } }); } if(k === 'lut') lutThumbs(); if(k === 'motion'){ gfxThumbs(); wheelsView(); } }
 
   // معاينة كل قالب موشن: يترسم فوق اللقطة الحالية بنص مدته، عشان تشوفه قبل لا تختاره
   let gJob = 0, lastGt = '', lastGid = null; const gCache = new Map(); const HIDE_T = new Set(HIDE_TYPES);
@@ -648,17 +674,41 @@ export function createEditor(root, opts){
     if(kind === 'text') return `<div class="ed-row"><label>${label}</label><input type="text" ${nm} value="${esc(val)}"></div>`;
     if(kind === 'num') return `<div class="ed-row"><label>${label}</label><input type="range" ${nm} min="${a}" max="${b}" step="${st || 1}" value="${val}"><output>${val}</output></div>`;
     if(kind === 'color') return `<div class="ed-row"><label>${label}</label><input type="color" ${nm} value="${esc(val)}"></div>`;
+    if(kind === 'image') return `<div class="ed-row"><label>${label}</label><button class="ed-up" data-pic="${key}">${ic('up')}<span>${val && G.IMG[val] ? 'تغيير الصورة' : 'رفع صورة'}</span></button>${val && G.IMG[val] ? `<img class="ed-pv" src="${G.IMG[val].src}" alt="">` : ''}</div>`;
+    if(kind === 'car') return `<div class="ed-row col"><label>${label}</label>${carStrip(val || '', key)}</div>`;
     if(kind === 'bool') return `<div class="ed-row"><label>${label}</label><input type="checkbox" ${nm} ${val ? 'checked' : ''}></div>`;
     if(kind === 'FONT') return `<div class="ed-row"><label>${label}</label><select ${nm}>${FONTS.map(f => `<option ${f === val ? 'selected' : ''} style="font-family:'${f}'">${f}</option>`).join('')}</select></div>`;
     if(kind === 'sel') return `<div class="ed-row"><label>${label}</label><select ${nm}>${Object.entries(a || {}).map(([v, l]) => `<option value="${esc(v)}" ${v == val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
     return ''; }
+  // ---------- السيارة: اختيار من الكراج + تحكم كامل بالصورة ----------
+  let garOpen = false, carFor = null, picFor = null;
+  function carStrip(val, to){ const now = to === 'now', ids = ['fj', ...Object.keys(G.CARS)], b = id => `<button class="ed-car${id === val ? ' on' : ''}" data-car="${id}" data-to="${to}" translate="no"><img src="${GAR.thumbURL(id)}" alt=""><span>${esc(id === 'fj' ? 'FJ Cruiser' : G.CARS[id].name)}</span></button>`;
+    return `<div class="ed-cars">${now ? '' : `<button class="ed-car txt${val ? '' : ' on'}" data-car="" data-to="${to}"><span>سيارة الكراج</span></button>`}${ids.map(b).join('')}<button class="ed-car add" data-caradd data-to="${to}">${ic('plus')}<span>PNG</span></button></div>${now && G.CARS[val] ? `<div class="ed-chips sm"><button data-gar class="${garOpen ? 'on' : ''}">ضبط هالسيارة</button></div>` : ''}`; }
+  const rng = (attr, label, v, a, b, st, unit = '') => `<div class="ed-row"><label>${label}</label><input type="range" ${attr} data-u="${unit}" min="${a}" max="${b}" step="${st}" value="${v}"><output>${v}${unit}</output></div>`;
+  function garageForm(id){ const c = G.CARS[id], V = [['side', 'من الجنب'], ['front', 'من قدام'], ['top', 'من فوق']];
+    return `<div class="ed-form gar"><div class="ed-row"><label>اسم السيارة</label><input type="text" data-gn value="${esc(c.name)}"></div>
+      <div class="ed-chips">${V.map(([v, n]) => `<button data-gv="${v}" class="${c[v] ? 'set' : ''}">${ic(c[v] ? 'swap' : 'plus')}${n}</button>`).join('')}</div>
+      ${c.side ? `<canvas class="ed-wheels" width="700" height="${Math.round(700 * Math.min(1, G.IMG[c.side].height / G.IMG[c.side].width))}"></canvas><p class="ed-note">حط الدايرتين على الكفرات عشان تلف صح، وخل مقدمة السيارة على اليسار.</p>
+      <div class="ed-row"><label>اقلب الاتجاه</label><input type="checkbox" data-gt2="flip" ${c.flip ? 'checked' : ''}></div>
+      ${rng('data-gt2="wf"', 'الكفر الأمامي', c.wf, .05, .5, .005)}${rng('data-gt2="wr"', 'الكفر الخلفي', c.wr, .5, .97, .005)}${rng('data-gt2="wy"', 'ارتفاع الكفر', c.wy, .4, 1, .005)}${rng('data-gt2="wrad"', 'حجم الكفر', c.wrad, .03, .2, .0025)}` : ''}
+      <div class="ed-chips"><button data-gdel class="rst">حذف السيارة من الكراج</button></div></div>`; }
+  function wheelsView(){ const cv2 = panel.querySelector('.ed-wheels'); if(!cv2) return; const c = G.CARS[G.CARNOW], i = G.IMG[c.side], x = cv2.getContext('2d'), W = cv2.width, H = cv2.height; x.clearRect(0, 0, W, H); x.save(); if(c.flip){ x.translate(W, 0); x.scale(-1, 1); } x.drawImage(i, 0, 0, W, H); x.restore();
+    x.lineWidth = 5; [[c.wf, '#E99320'], [c.wr, '#7DA7A6']].forEach(([f, col]) => { x.strokeStyle = col; x.beginPath(); x.arc(f * W, c.wy * H, c.wrad * W, 0, Math.PI * 2); x.moveTo(f * W - 9, c.wy * H); x.lineTo(f * W + 9, c.wy * H); x.moveTo(f * W, c.wy * H - 9); x.lineTo(f * W, c.wy * H + 9); x.stroke(); }); }
+  const CARF = [['مكان السيارة وحجمها', [['carZ', 'حجم السيارة', 20, 250, 1, 100, '%'], ['carX', 'يمين ويسار', -600, 600, 2, 0], ['carY', 'فوق وتحت', -600, 600, 2, 0], ['carR', 'الميلان', -45, 45, 1, 0, '°']]],
+    ['ألوان السيارة', [['carHu', 'تغيير اللون', -180, 180, 1, 0, '°'], ['carSa', 'التشبع', -100, 100, 1, 0], ['carBr', 'الإضاءة', -60, 60, 1, 0], ['carCo', 'التباين', -60, 80, 1, 0], ['carOp', 'الشفافية', 5, 100, 1, 100, '%']]],
+    ['الظل والحواف', [['carSh', 'قوة الظل', 0, 100, 1, 45, '%'], ['carOut', 'إطار ستيكر', 0, 40, 1, 0], ['carGl', 'توهج', 0, 60, 1, 0]]],
+    ['الحركة', [['carSpin', 'دوران الكفرات', -20, 20, 1, 0], ['carBob', 'اهتزاز الماكينة', 0, 30, 1, 0]]]];
+  function carForm(g){ const p = g.p, col = (k, l, d) => `<div class="ed-row"><label>${l}</label><input type="color" data-f="${k}" value="${p[k] || d}"></div>`;
+    return `<div class="ed-form">${carStrip(p.car || '', 'car')}<div class="ed-row"><label>اقلب السيارة</label><input type="checkbox" data-f="carFlip" ${p.carFlip ? 'checked' : ''}></div>${CARF.map(([t2, L]) => `<div class="ed-sub">${t2}</div>` + L.map(([k, l, a, b, st, d, u]) => rng(`data-f="${k}"`, l, p[k] ?? d, a, b, st, u || '') + (k === 'carOut' ? col('carOutC', 'لون الإطار', '#FFFFFF') : k === 'carGl' ? col('carGlC', 'لون التوهج', '#E99320') : '')).join('')).join('')}<div class="ed-chips"><button data-carrst class="rst">تصفير</button></div></div>`; }
   function itemForm(g){ const d = G.TYPES[g.type]; if(!d) return ''; const p = Object.assign({}, d.def, g.p);
     return `<div class="ed-form">${(d.fields || []).map(f => field(f, p[f[0]])).join('')}
-      ${d.full ? '' : `<div class="ed-row"><label>الحجم</label><input type="range" data-c="scale" min="0.3" max="2.5" step="0.05" value="${g.scale || 1}"><output>${(g.scale || 1).toFixed(2)}</output></div><div class="ed-row"><label>الميلان</label><input type="range" data-c="rot" min="-45" max="45" step="1" value="${g.rot || 0}"><output>${g.rot || 0}°</output></div>`}
+      <div class="ed-sub">العنصر كامل</div>${d.full ? '' : `${rng('data-c="x"', 'يمين ويسار', +(g.x).toFixed(2), -.3, 1.3, .01)}${rng('data-c="y"', 'فوق وتحت', +(g.y).toFixed(2), -.3, 1.3, .01)}<div class="ed-row"><label>الحجم</label><input type="range" data-c="scale" min="0.1" max="4" step="0.05" value="${g.scale || 1}"><output>${(g.scale || 1).toFixed(2)}</output></div><div class="ed-row"><label>الميلان</label><input type="range" data-c="rot" min="-180" max="180" step="1" value="${Math.round(g.rot || 0)}"><output>${Math.round(g.rot || 0)}°</output></div>${rng('data-c="spd"', 'سرعة الحركة', g.spd || 1, .25, 3, .05, 'x')}`}
+      ${rng('data-c="op"', 'الشفافية', g.op ?? 1, .05, 1, .05)}
+      <div class="ed-row"><label>الترتيب</label><div class="ed-chips"><button data-zo="1">قدّام الكل</button><button data-zo="-1">ورا الكل</button></div></div>
       ${P.mode === 'photo' ? '' : `<div class="ed-row"><label>دخول</label><select data-c="animIn">${Object.entries(G.ANIM).map(([v, l]) => `<option value="${v}" ${v === g.animIn ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="ed-row"><label>خروج</label><select data-c="animOut">${Object.entries(G.ANIM).map(([v, l]) => `<option value="${v}" ${v === g.animOut ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       ${SLIB.items.length ? `<div class="ed-row"><label>الصوت</label><select data-c="sfx">${sfxOpts(SY[g.sfx] !== undefined ? g.sfx : 'none')}</select></div>` : ''}`}
-      <p class="ed-note">اسحب العنصر على الصورة عشان تغيّر مكانه.</p></div>`; }
+      <p class="ed-note">اسحب العنصر على الصورة عشان تغيّر مكانه، وبإصبعين تكبره وتلفه.${(d.fields || []).some(f => f[0] === 'labels') ? ' <span>ونقاط الشرح تنسحب بروحها.</span>' : ''}</p></div>`; }
   function capStyleForm(){ const S = P.cap; return `<div class="ed-sub">ستايل الكابشن</div><div class="ed-chips">${CAPS.map(([n, l]) => `<button data-cs="${n}" class="${S.style === n ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="ed-row"><label>الخط</label><select data-cf="font">${FONTS.map(f => `<option ${f === S.font ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
       <div class="ed-row"><label>الحجم</label><input type="range" data-cf="size" min="40" max="140" value="${S.size}"><output>${S.size}</output></div>
@@ -678,9 +728,11 @@ export function createEditor(root, opts){
   panel.addEventListener('pointermove', cwMove);
   panel.addEventListener('pointerup', e => { if(cwd && e.pointerId === cwd.id){ cwd = null; commit(); } });
   panel.addEventListener('input', e => { const el = e.target, o = el.nextElementSibling, v = el.type === 'range' ? +el.value : el.type === 'checkbox' ? el.checked : el.value;
+    if('gn' in el.dataset){ GAR.tweak(G.CARNOW, 'name', el.value); return; }
+    if(el.dataset.gt2){ GAR.tweak(G.CARNOW, el.dataset.gt2, v); if(o && o.tagName === 'OUTPUT') o.textContent = v; wheelsView(); dirtyF = true; return; }
     if(el.id === 'capTxt'){ capDraft = el.value; return; }
-    if(el.dataset.f){ const g = selItem(); if(!g) return; g.p[el.dataset.f] = el.type === 'range' ? v : v; if(o && o.tagName === 'OUTPUT') o.textContent = v; if(el.dataset.f === 'font') loadFont(v); dirtyF = true; return cTm(); }
-    if(el.dataset.c){ const g = selItem(); if(!g) return; g[el.dataset.c] = el.type === 'range' ? v : v; if(o && o.tagName === 'OUTPUT') o.textContent = el.dataset.c === 'rot' ? v + '°' : (+v).toFixed(2); dirtyF = true; return cTm(); }
+    if(el.dataset.f){ const g = selItem(); if(!g) return; g.p[el.dataset.f] = v; if(o && o.tagName === 'OUTPUT') o.textContent = v + (el.dataset.u || ''); if(el.dataset.f === 'font') loadFont(v); dirtyF = true; return cTm(); }
+    if(el.dataset.c){ const g = selItem(); if(!g) return; g[el.dataset.c] = el.type === 'range' ? v : v; if(o && o.tagName === 'OUTPUT') o.textContent = el.dataset.c === 'rot' ? v + '°' : (+v).toFixed(2) + (el.dataset.u || ''); dirtyF = true; return cTm(); }
     if(el.dataset.cf){ P.cap[el.dataset.cf] = el.type === 'range' ? v : v; if(o && o.tagName === 'OUTPUT') o.textContent = v; if(el.dataset.cf === 'font') loadFont(v); dirtyF = true; return cTm(); }
     if('capt' in el.dataset){ const g = selItem(); if(g){ g.text = el.value; dirtyF = true; cTm(); renderTL(); } return; }
     if(el.dataset.g){ const k = el.dataset.g; setVal(c => c.g[k] = v); o.textContent = v > 0 ? '+' + v : v; return cTm(); }
@@ -697,6 +749,13 @@ export function createEditor(root, opts){
     else if(key === 'vol'){ setVal(c => c.vol = v / 100); o.textContent = v + '%'; if(va) va.g.gain.value = P.clips[ci].vol; renderTL(); } });
   panel.addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; const d = b.dataset, c = target();
     if(d.bg) return pickBg(d.bg);
+    if('caradd' in d){ carFor = {to:d.to}; return $('#fCar').click(); } if(d.gv){ carFor = {id:G.CARNOW, v:d.gv}; return $('#fCar').click(); }
+    if('car' in d){ if(d.to === 'now'){ GAR.pick(d.car); carsChanged(); } else { const g = selItem(); if(!g) return; g.p[d.to] = g.p[d.to] === d.car ? '' : d.car; dirtyF = true; commit(); } return view(cur); }
+    if('gar' in d){ garOpen = !garOpen; return view('motion'); }
+    if('gdel' in d){ if(!confirm('تحذف هالسيارة من الكراج؟')) return; GAR.del(G.CARNOW).then(() => { garOpen = false; carsChanged(); view('motion'); }); return; }
+    if('carrst' in d){ const g = selItem(); Object.keys(g.p).forEach(k => { if(/^car[A-Z]/.test(k) && k !== 'carB' && k !== 'carC') delete g.p[k]; }); dirtyF = true; commit(); return view('carp'); }
+    if(d.pic){ picFor = d.pic; return $('#fPic').click(); }
+    if(d.zo){ const g = selItem(); P.items = P.items.filter(x => x !== g); d.zo > 0 ? P.items.push(g) : P.items.unshift(g); dirtyF = true; commit(); renderTL(); return say(d.zo > 0 ? 'صار قدّام' : 'صار ورا'); }
     if(d.xf){ xfK = d.xf; return view('crop'); } if(d.adj){ adjK = d.adj; return view('adj'); } if(d.fx){ fxK = d.fx; const on = !!c.fx[fxK], def = FX.find(f => f[0] === fxK)[2]; setVal(x => x.fx[fxK] = on ? 0 : def); return view('fx'); } // ضغطة تختار، وضغطة ثانية تلغي
     if(d.ctab){ colTab = d.ctab; return view('adj'); } if(d.hsli){ hslI = +d.hsli; return view('adj'); }
     if('crst' in d){ setVal(x => { const t = CTABS.find(q => q[0] === colTab); if(t[2]) t[2].forEach(k => x.g[k] = 0); else if(colTab === 'wheels') x.cw = zeroW(); else x.hsl = zeroH(); }); commit(); return view('adj'); }

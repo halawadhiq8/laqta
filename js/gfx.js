@@ -417,13 +417,13 @@
     const d = TYPES[g.type]; if (!d) return;
     const lt = t - g.os, dur = g.oe - g.os; if (lt < 0 || lt > dur) return;
     const p = Object.assign({}, d.def, g.p); if (p.font === 'CAPTION' || !p.font) p.font = font || p.font;
-    const k = { lt, d: dur, t };
+    const k = { lt: d.full ? lt : lt * (g.spd || 1), d: dur, t }; api.CUR = p; api.NOW = k.lt;
     const ia = 0.38, oa = 0.3, iq = clamp(lt / ia, 0, 1), oq = clamp((dur - lt) / oa, 0, 1);
     ctx.save(); ctx.scale(U, U);
     if (d.full) {
       if (api.EDIT === g.id && ctx.getTransform) api.HMAT = { id: g.id, m: ctx.getTransform(), p };
       let a = 1; if (g.animIn !== 'none') a *= g.animIn === 'fade' || true ? E.out(iq) : 1; if (g.animOut !== 'none') a *= E.out(oq);
-      ctx.globalAlpha = a; d.draw(ctx, p, k); ctx.restore(); return;
+      ctx.globalAlpha = a * (g.op == null ? 1 : g.op); d.draw(ctx, p, k); ctx.restore(); return;
     }
     let tx = 0, ty = 0, sc = 1, rot = 0, al = 1;
     const apply = (an, q) => {
@@ -444,7 +444,7 @@
     let gx = g.x, gy = g.y, ts = 1;
     if (g.track && api.TL && api.TL.trackAt) { const tr = api.TL.trackAt(g.track, t); if (tr) { gx = tr.x + (g.tdx || 0); gy = tr.y + (g.tdy || 0); if (g.tscale && g.tw0) ts = tr.w / g.tw0; } }
     ctx.translate(gx * 1080 + tx, gy * 1920 + ty); if (ts !== 1) ctx.scale(ts, ts); ctx.rotate((g.rot || 0) * Math.PI / 180 + rot); ctx.scale((g.scale || 1) * sc, (g.scale || 1) * sc);
-    ctx.globalAlpha = al;
+    ctx.globalAlpha = al * (g.op == null ? 1 : g.op);
     if (api.EDIT === g.id && ctx.getTransform) api.HMAT = { id: g.id, m: ctx.getTransform(), p };
     d.draw(ctx, p, k);
     ctx.restore();

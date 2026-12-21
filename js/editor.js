@@ -410,7 +410,7 @@ export function createEditor(root, opts){
   addEventListener('error', e => lqErr('js', e.error || e.message)); addEventListener('unhandledrejection', e => lqErr('promise', e.reason));
   function dbg(){ const el = root.querySelector('.ed-dbg'); if(!dbgOn){ if(el) el.hidden = true; return; } const n = performance.now(); if(n - dbgLast < 200) return; dbgLast = n;
     const c = P.clips[ci], s = c && SRC[c.s], v = s && s.kind === 'vid' ? s.el : null;
-    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v35${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
+    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v36${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
   let raf = 0; function loop(now){ raf = requestAnimationFrame(loop); dbgFr++; if(root.hidden && !exporting) return; try{ step(now); }catch(e){ lqErr('step', e); } try{ if(playing || dirtyF || anim()){ dirtyF = false; render(); } }catch(e){ lqErr('render', e); } try{ if(playing) syncUI(); }catch(e){ lqErr('ui', e); } dbg(); }
   raf = requestAnimationFrame(loop);
 
@@ -834,7 +834,7 @@ export function createEditor(root, opts){
     BGS.find(x => x[0] === k)[2](cv2.getContext('2d'), W, H); const blob = await new Promise(res => cv2.toBlob(res, 'image/png'));
     imgDur = 5; const added = await addFiles([new File([blob], 'bg-' + k + '.png', {type:'image/png'})]); imgDur = 3;
     if(added && added.length) lastBg = {k, s:added[0].s}; view('bg'); }
-  root.querySelector('.ed-empty').onclick = e => { const b = e.target.closest('[data-e]'); if(!b) return; if(b.dataset.e === 'add') $('#fMedia').click(); else tools.querySelector('[data-t="bg"]')?.click(); };
+  root.querySelector('.ed-empty').onclick = e => { const b = e.target.closest('[data-e]'); if(!b) return; if(b.dataset.e === 'add') $('#fMedia').click(); else{ sel = null; view('bg'); } };
 
   // ---------- فتح وإغلاق ----------
   function wipe(){ pause(); show(null); Object.values(SRC).forEach(s => { if(s.kind === 'vid'){ s.el.removeAttribute('src'); s.el.load(); s.el.remove(); } URL.revokeObjectURL(s.url); delete SRC[s.id]; });

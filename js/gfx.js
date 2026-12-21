@@ -20,7 +20,7 @@
   const FIX = { 'Cairo': 'Vazirmatn', 'IBM Plex Sans Arabic': 'Almarai' }; // نقاطهم تطلع غلط بالكانفس
   const F = (font, px) => { font = FIX[font] || font; return `${WEIGHTS[font] || 700} ${px}px "${font}", "Tajawal", sans-serif`; };
   function rr(c, x, y, w, h, r) {
-    r = Math.max(0, Math.min(r, w / 2, h / 2)); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r);
+    r = Math.max(0, Math.min(r * api.RD, w / 2, h / 2)); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r);
     c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
   }
   function lines(c, s, maxW) {
@@ -409,7 +409,7 @@
   function make(type, at) {
     const d = TYPES[type];
     return { id: 'g' + Math.random().toString(36).slice(2, 8), type, at, dur: d.dur || 3, x: d.x ?? 0.5, y: d.y ?? 0.3, scale: 1, rot: 0,
-      animIn: d.full ? 'fade' : 'pop', animOut: d.full ? 'fade' : 'fade', sfx: 'auto', p: JSON.parse(JSON.stringify(d.def)) };
+      animIn: d.full ? 'fade' : d.anim || 'pop', animOut: d.full ? 'fade' : 'fade', sfx: 'auto', p: JSON.parse(JSON.stringify(d.def)) };
   }
 
   // يرسم عنصر واحد عند الزمن t (زمن الإخراج). U = مقياس الكانفس
@@ -417,13 +417,14 @@
     const d = TYPES[g.type]; if (!d) return;
     const lt = t - g.os, dur = g.oe - g.os; if (lt < 0 || lt > dur) return;
     const p = Object.assign({}, d.def, g.p); if (p.font === 'CAPTION' || !p.font) p.font = font || p.font;
-    const k = { lt: d.full ? lt : lt * (g.spd || 1), d: dur, t }; api.CUR = p; api.NOW = k.lt;
+    const k = { lt: d.full ? Math.min(dur, lt * (g.spd || 1)) : lt * (g.spd || 1), d: dur, t }, sx = p.__sx || 1, sy = p.__sy || 1; api.RD = p.__rd ?? 1;
+    const go = () => { if (sx !== 1 || sy !== 1) { if (d.full) { ctx.translate(540, 960); ctx.scale(sx, sy); ctx.translate(-540, -960); } else ctx.scale(sx, sy); } if (api.around) api.around(d, p, () => d.draw(ctx, p, k)); else d.draw(ctx, p, k); api.RD = 1; }; api.CUR = p; api.NOW = k.lt;
     const ia = 0.38, oa = 0.3, iq = clamp(lt / ia, 0, 1), oq = clamp((dur - lt) / oa, 0, 1);
     ctx.save(); ctx.scale(U, U);
     if (d.full) {
       if (api.EDIT === g.id && ctx.getTransform) api.HMAT = { id: g.id, m: ctx.getTransform(), p };
       let a = 1; if (g.animIn !== 'none') a *= g.animIn === 'fade' || true ? E.out(iq) : 1; if (g.animOut !== 'none') a *= E.out(oq);
-      ctx.globalAlpha = a * (g.op == null ? 1 : g.op); d.draw(ctx, p, k); ctx.restore(); return;
+      ctx.globalAlpha = a * (g.op == null ? 1 : g.op); go(); ctx.restore(); return;
     }
     let tx = 0, ty = 0, sc = 1, rot = 0, al = 1;
     const apply = (an, q) => {
@@ -446,7 +447,7 @@
     ctx.translate(gx * 1080 + tx, gy * 1920 + ty); if (ts !== 1) ctx.scale(ts, ts); ctx.rotate((g.rot || 0) * Math.PI / 180 + rot); ctx.scale((g.scale || 1) * sc, (g.scale || 1) * sc);
     ctx.globalAlpha = al * (g.op == null ? 1 : g.op);
     if (api.EDIT === g.id && ctx.getTransform) api.HMAT = { id: g.id, m: ctx.getTransform(), p };
-    d.draw(ctx, p, k);
+    go();
     ctx.restore();
   }
   // هل العنصر ثابت بهاللحظة (عشان نعيد استخدام الفريم بالتصدير)
@@ -454,7 +455,7 @@
   function sfxOf(g) { const n = g.sfx && g.sfx !== 'auto' ? g.sfx : (TYPES[g.type] || {}).sfx || 'pop'; return n === 'none' ? null : n; }
 
   const H = { clamp, E, hexA, F, rr, lines, T, rnd, heart, star, check, cross, items, WEIGHTS };
-  const api = { TYPES, COMMON, ANIM, SFX, H, make, draw, still, sfxOf };
+  const api = { RD: 1, TYPES, COMMON, ANIM, SFX, H, make, draw, still, sfxOf };
   // المكتبة الإضافية (gfx2.js) تسجّل أنواعها هنا
   api.extend = fn => fn(api);
   if (typeof module === 'object' && module.exports) { for (const f of ['./gfx2.js', './gfx3.js', './gfx4.js', './gfx5.js', './gfx6.js', './gfx7.js']) { try { require(f)(api); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; } } }

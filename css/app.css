@@ -612,3 +612,30 @@ input[type=range]::-moz-range-track{height:4px;background:var(--c3)}
 @media (min-width:700px) and (min-height:600px) and (orientation:landscape){
   .ed-panel:not([data-v="lut"]):not([data-v^="sfx"]) .ed-chips:not(.sm){flex-wrap:wrap;overflow:visible}
 }
+
+/* ---------- تحكم كامل بألوان التصميم ---------- */
+.ed-pals{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:10px}
+.ed-pals::-webkit-scrollbar{display:none}
+.ed-pals button{flex:none;width:92px;padding:6px 6px 8px;border:1.5px solid var(--line);border-radius:var(--r-s);background:rgba(5,12,14,.45);color:var(--mut);font:500 11px var(--f)}
+.ed-pals b{display:flex;height:26px;border-radius:7px;overflow:hidden;margin-bottom:6px}
+.ed-pals b i{flex:1}
+.ed-pals .on{border-color:var(--on);background:var(--on-bg);color:var(--on)}
+.ed-sws{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px;padding-bottom:8px}
+.ed-sw{display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 4px;border:1px solid var(--line);border-radius:var(--r-s);background:rgba(5,12,14,.35);font:500 11px var(--f);color:var(--mut);min-width:0}
+.ed-sw input{-webkit-appearance:none;appearance:none;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
+.ed-sw input::-webkit-color-swatch-wrapper{padding:0}
+.ed-sw input::-webkit-color-swatch{border:2px solid rgba(238,243,242,.55);border-radius:50%}
+.ed-sw i{font-style:normal;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-sw.set{border-color:rgba(233,147,32,.6);color:var(--on)}
+
+/* بحث التصاميم */
+.ed-gq{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;margin:2px 0 10px;border:1px solid var(--line);border-radius:12px;background:rgba(5,12,14,.45);color:var(--mut)}
+.ed-gq:focus-within{border-color:var(--on)}
+.ed-gq svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.ed-gq input{flex:1;min-width:0;height:100%;border:0;background:none;color:var(--ink);font:500 16px var(--f);outline:none}
+.ed-gq input::-webkit-search-cancel-button{-webkit-appearance:none;width:14px;height:14px;background:linear-gradient(45deg,transparent 45%,currentColor 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,currentColor 45% 55%,transparent 55%)}
+/* أقسام تعديل التصميم */
+.ed-tabs{position:sticky;top:-12px;z-index:2;background:rgb(18,38,47);margin:-12px -12px 6px;padding:12px 12px 8px}
+.ed-sec{display:flex;flex-direction:column;gap:2px}
+.ed-sec>.ed-sub{margin:8px 2px 4px}.ed-sec>.ed-sub:first-child{margin-top:0}
+.ed-sec[hidden]{display:none}

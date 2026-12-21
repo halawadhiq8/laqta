@@ -12,6 +12,7 @@
     if(!s || !AR.test(s)) return null;
     if(Object.prototype.hasOwnProperty.call(D, s)) return D[s];
     for(const [re, out] of P){ const m = s.match(re); if(m) return out.replace(/\$(\d)/g, (_, i) => { const v = m[+i] || ''; return AR.test(v) ? (tr(v) ?? v) : v; }); }
+    const N7 = window.MontajiGFX && window.MontajiGFX.EN7; if(N7 && Object.prototype.hasOwnProperty.call(N7, s)) return N7[s];
     miss.add(s); return null;
   }
   window.lqT = s => LANG === 'ar' || typeof s !== 'string' ? s : (tr(s.trim()) ?? s);

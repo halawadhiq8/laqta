@@ -209,7 +209,7 @@ input[type=range]::-moz-range-track{height:4px;background:var(--c3)}
 /* الجوال: لما تنفتح لوحة تعديل، التايملاين يختفي عشان الصورة تكبر */
 @media (max-width:899px){ .ed.pnl .ed-tlw{display:none} .ed.pnl .ed-bar{height:38px} }
 /* الكمبيوتر والآيباد بالعرض: الشاشة كبيرة يسار، والأدوات واللوحة عمود يمين */
-@media (min-width:900px){
+@media (min-width:900px) and (max-height:599px){
   .ed{display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto auto minmax(0,1fr) auto auto;column-gap:4px}
   .ed-top{grid-column:1/-1;grid-row:1}
   .ed-stage{grid-column:1;grid-row:2/4}
@@ -297,7 +297,7 @@ input[type=range]::-moz-range-track{height:4px;background:var(--c3)}
 .ed-sfl button{border-radius:var(--r-s)}
 .ed-row input[type=text],.ed-row select,.ed-ta{border-radius:var(--r-s)}
 .ed-out video,.ed-out img{border-radius:var(--r-m)}
-@media (min-width:900px){
+@media (min-width:900px) and (max-height:599px){
   .ed-tlw{margin:0 10px 12px}
   .ed-tools{margin:8px 10px 0 12px}
   .ed-panel{margin:8px 10px 12px 12px}
@@ -432,3 +432,183 @@ input[type=range]::-moz-range-track{height:4px;background:var(--c3)}
 
 .lq-en .ed-row{direction:ltr}
 .lq-en .ed-row input[type=text],.lq-en .ed-ta{unicode-bidi:plaintext;text-align:start}
+
+/* ================================================================
+   الآيباد (والشاشات الكبيرة) — نفس الرابط، توزيع خاص بالعرض وبالطول
+   700 عرض و600 طول وفوق: الآيفون ما يوصلها حتى لو انقلب بالعرض
+   ================================================================ */
+.ed-ph{display:none}
+@media (min-width:700px) and (min-height:600px){
+  .ed{--g:12px}
+  .ed-top{height:calc(60px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 16px 0;gap:10px}
+  .ed-title{font-size:17px}
+  .ed-top button{width:44px;height:44px}
+  .ed-top .sv{height:44px;font-size:14.5px;padding:0 7px 0 20px}
+  .lq-en .ed-top .sv{padding:0 7px 0 20px}
+  .ed-stage{min-height:0}
+  .ed-hint{font-size:14px;padding:9px 18px}
+  .ed-bar,.ed.pnl .ed-bar{height:56px;padding:0 18px}
+  .ed-bar .ic{width:44px;height:44px}
+  .ed-bar .ic svg{width:24px;height:24px}
+  .ed-bar .pl{width:52px;height:52px}
+  .ed-bar .pl svg{width:31px;height:31px}
+  .ed-bar .eb-t{font-size:15px}
+
+  /* التايملاين: لوح خاص فيه، مقاطع أطول ومسارات أسهل على الإصبع */
+  .ed-tlw,.ed.pnl .ed-tlw{display:block;margin:0 var(--g);border-radius:var(--r-m);background:rgba(5,12,14,.55);border:1px solid var(--line)}
+  .ed[data-mode="photo"] .ed-tlw{display:none}
+  .ed-tl{padding:6px 0 12px;max-height:36dvh;overflow-y:auto}
+  .ed-ruler{height:28px}
+  .ed-ruler i b{font-size:12px}
+  .ed-track{height:76px}
+  .ed-clip,.ed-clip canvas{height:72px;border-radius:8px}
+  .ed-clip span{font-size:12px;left:8px;bottom:5px}
+  .ed-clip .hl,.ed-clip .hr{width:20px}.ed-clip .hl{left:-18px}.ed-clip .hr{right:-18px}
+  .ed-clip .hl::after,.ed-clip .hr::after{height:24px;margin-top:-12px}
+  .ed-plus{width:72px;height:72px;border-radius:10px}
+  .ed-lane{height:34px}.ed-lane:empty{height:34px!important}
+  .ed-bar-it,.ed-add{height:34px;line-height:34px;border-radius:8px;font-size:13px;padding:0 12px}
+  .ed-bar-it.sfx{max-width:180px}
+
+  /* الأدوات */
+  .ed-tools{background:#000;padding:6px;margin:var(--g) var(--g) calc(var(--g) + env(safe-area-inset-bottom));border-radius:var(--r-l)}
+  .ed-tools button{font-size:12px;gap:5px}
+  .ed-tools .rg{width:44px;height:44px}
+  .ed-tools .rg svg{width:20px;height:20px}
+
+  /* لوحة الأداة: اسمها فوق وزر إغلاق ثابتين */
+  .ed-panel{background:rgba(16,36,44,.92);padding:0 16px 14px;margin:0;scrollbar-width:thin;scrollbar-color:rgba(125,167,166,.35) transparent}
+  .ed-ph{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:4;height:56px;margin:0 -16px 10px;padding:0 8px 0 18px;background:#102429;border-bottom:1px solid var(--line)}
+  [dir=rtl] .ed-ph{padding:0 18px 0 8px}
+  .ed-ph b{font-size:16px;font-weight:600}
+  .ed-ph button{width:44px;height:44px;border:0;background:none;color:var(--mut);display:grid;place-items:center;padding:0}
+  .ed-ph svg{width:20px;height:20px}
+  .ed-scope,.ed-note,.ed-sub{font-size:13px}
+  .ed-chips{gap:8px;padding-bottom:12px}
+  .ed-chips button{height:40px;padding:0 17px;font-size:13.5px}
+  .ed-chips.sm button{height:36px;padding:0 14px;font-size:13px}
+  .ed-row{min-height:50px}
+  .ed-row label{font-size:14px;min-width:96px}
+  .ed-row input[type=text],.ed-row select,.ed-ta{font-size:16px;padding:11px 14px}
+  .ed-sl output,.ed-row output,.cg-row output{font-size:13.5px}
+  .cg-row{min-height:46px;grid-template-columns:100px 1fr 44px}
+  .cg-row label{font-size:14px}
+  .cg-row input[type=range]::-webkit-slider-thumb{width:22px;height:22px;margin-top:-9.5px}
+  .hsl-c button{width:36px;height:36px}
+  .cw-it span{font-size:13px}
+  .ed-sfl{gap:8px}
+  .ed-sfl button{font-size:13.5px;padding:13px 14px}
+  .ed-car{width:124px;height:88px;font-size:12px}
+  .ed-car img{height:52px}
+  .ed-car.add{width:88px}.ed-car.txt{width:100px}
+  .ed-grid{gap:10px;grid-template-columns:repeat(auto-fill,minmax(106px,1fr))}
+  .ed-grid button{font-size:12.5px}
+  /* الـ LUTs شبكة كاملة قدامك بدل سطر يتحرك */
+  .ed-luts{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:14px 10px;overflow:visible}
+  .ed-lt{width:auto;font-size:12.5px;gap:7px}
+  .ed-lt canvas,.ed-lt .cb,.ed-lt.imp svg{width:100%;height:auto;aspect-ratio:4/5}
+  .ed-lt.imp svg{padding:30%}
+  .ed-lt span{max-width:100%}
+
+  .ed-empty{flex-direction:row;gap:14px}
+  .ed-empty button{height:58px;font-size:15.5px;padding:0 26px}
+  .ed-out b{font-size:20px}.ed-out p{font-size:15px}.ed-out div{max-width:440px}.ed-out i{width:420px}
+  .ed-out video,.ed-out img{max-height:68vh}
+  .ed.fs .ed-stage,.ed.fs.wide .ed-stage{grid-area:1/1/3/-1}
+}
+
+/* بالطول: التايملاين والأدوات تحت بعرض الشاشة. الفيديو الطولي: اللوحة جنبه عشان يبقى كبير. الفيديو العريض: اللوحة تحت التايملاين */
+@media (min-width:700px) and (min-height:600px) and (orientation:portrait){
+  .ed{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto auto auto auto}
+  .ed-top{grid-area:1/1/2/-1}
+  .ed-stage{grid-area:2/1}
+  .ed-bar{grid-area:3/1}
+  .ed-panel{grid-area:2/2/4/3;width:clamp(330px,43vw,440px);max-height:none;min-height:0;margin:0 var(--g) var(--g) 0}
+  [dir=rtl] .ed-panel{margin:0 0 var(--g) var(--g)}
+  .ed-tlw,.ed.pnl .ed-tlw{grid-area:4/1/5/-1}
+  .ed-tools{grid-area:6/1/7/-1}
+  .ed-tools button{flex:1 0 auto;min-width:54px;height:76px;padding:0 4px;font-size:11.5px}
+  .ed-chips:not(.sm){flex-wrap:wrap;overflow:visible}
+  .ed-grid.bgs{grid-template-columns:repeat(3,1fr)}
+  .ed.fs .ed-bar{grid-column:1/-1}
+  .ed.wide .ed-stage,.ed.wide .ed-bar{grid-column:1/-1}
+  .ed.wide .ed-panel{grid-area:5/1/6/-1;width:auto;height:36dvh;margin:var(--g) var(--g) 0}
+  .ed.wide .cg{display:grid;grid-template-columns:1fr 1fr;column-gap:36px}
+  .ed.wide .cw{width:150px;height:150px}
+  .ed.wide .hsl-c{justify-content:flex-start;gap:16px}
+  .ed.wide .ed-sfl{grid-template-columns:repeat(3,1fr)}
+  .ed.wide .ed-chips:not(.sm){flex-wrap:nowrap;overflow-x:auto}
+  .ed.wide .ed-grid.bgs{grid-template-columns:repeat(6,1fr)}
+}
+
+/* بالعرض: الفيديو يسار، لوحة الأداة جنبه، وعمود الأدوات على الطرف، والتايملاين تحت */
+@media (min-width:700px) and (min-height:600px) and (orientation:landscape){
+  .ed{display:grid;grid-template-columns:minmax(0,1fr) auto 98px;grid-template-rows:auto minmax(0,1fr) auto auto;column-gap:0}
+  .ed-top{grid-area:1/1/2/-1}
+  .ed-stage{grid-area:2/1}
+  .ed-bar{grid-area:3/1}
+  .ed-panel{grid-area:2/2/4/3;width:clamp(340px,33vw,430px);max-height:none;margin:0 0 var(--g);min-height:0}
+  .ed-tlw,.ed.pnl .ed-tlw{grid-area:4/1/5/3;margin:0 0 calc(var(--g) + env(safe-area-inset-bottom)) var(--g)}
+  [dir=rtl] .ed-tlw,[dir=rtl] .ed.pnl .ed-tlw{margin:0 var(--g) calc(var(--g) + env(safe-area-inset-bottom)) 0}
+  .ed-tools{grid-area:2/3/5/4;flex-direction:column;overflow:hidden auto;margin:0 10px calc(var(--g) + env(safe-area-inset-bottom));padding:6px 0;min-height:0}
+  .ed-tools button{flex:1 0 54px;max-height:74px;height:auto;min-width:0;width:100%;padding:0;gap:3px;font-size:11px}
+  .ed-tools .rg{width:38px;height:38px}
+  .ed-tools .rg svg{width:18px;height:18px}
+  .ed[data-mode="photo"] .ed-stage{grid-area:2/1/5/2}
+  .ed[data-mode="photo"] .ed-panel{grid-area:2/2/5/3}
+  .ed-grid.bgs{grid-template-columns:repeat(3,1fr)}
+  .ed.fs .ed-bar{grid-column:1/-1}
+}
+
+/* ---- الصفحة الرئيسية على الآيباد ---- */
+@media (min-width:700px) and (min-height:600px){
+  .home{max-width:none;padding:calc(env(safe-area-inset-top) + 26px) clamp(36px,5vw,72px) calc(env(safe-area-inset-bottom) + 36px);gap:32px}
+  .logo b{font-size:22px}
+  .vf{transform:scale(1.2)}
+  .pill-tag,.lang{height:40px;padding:0 18px;font-size:14px}
+  .hm-hero h1{font-size:clamp(56px,8.4vw,84px)}
+  .hm-hero p{font-size:16px;max-width:460px;margin-top:20px}
+  .gc-top{font-size:15px}.chip-sm{height:32px;padding:0 14px;font-size:13px}
+  .glass-card{padding:30px;min-height:0!important}
+  .glass-card b{font-size:42px}
+  .glass-card small{font-size:15px}
+  .btn-orb span{height:58px;padding:0 32px;font-size:16px}
+  .btn-orb i{width:58px;height:58px}
+  .gc-orb{width:260px;height:260px;top:64px}
+  .hm-stats{padding:26px}
+  .hm-stats b{font-size:34px}.hm-stats span{font-size:14px}
+  .hm-kit h2{font-size:28px}.hm-kit h2 br{display:none}
+  .rail{padding:18px 16px}
+  .ring{--s:60px;margin-bottom:24px}.rail .ring{max-width:60px}
+  .ring i svg{width:25px;height:25px}
+  .ring span{font-size:13px;bottom:-24px}
+}
+@media (min-width:700px) and (min-height:600px) and (orientation:portrait){
+  .hm-cards{flex:1;display:grid}
+  .glass-card{min-height:340px!important}
+}
+@media (min-width:700px) and (min-height:600px) and (orientation:landscape){
+  .home{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);grid-template-rows:auto auto 1fr auto;gap:26px clamp(32px,4vw,64px);height:100dvh;min-height:600px}
+  .hm-nav{grid-area:1/1/2/-1}
+  .hm-hero{grid-area:2/1;padding-top:14px}
+  .hm-hero h1{font-size:clamp(48px,5.6vw,78px)}
+  .hm-cards{grid-area:2/2/5/3;min-height:0}
+  .hm-kit{grid-area:3/1;align-self:end}
+  .hm-stats{grid-area:4/1;padding:22px}
+  .hm-kit h2{font-size:22px}
+}
+/* الآيباد ميني بالعرض: ١٢ أداة تطلع كلها بدون زحمة */
+@media (min-width:700px) and (min-height:600px) and (max-height:800px) and (orientation:landscape){
+  .ed-tools .rg{width:32px;height:32px}.ed-tools .rg svg{width:16px;height:16px}
+  .ed-tools button{flex-basis:50px;gap:2px;font-size:10.5px}
+  .ed-track{height:64px}.ed-clip,.ed-clip canvas,.ed-plus{height:60px}
+}
+/* أدوات المقطع ١٤: تطلع كلها حتى «حذف» */
+@media (min-width:700px) and (min-height:600px) and (max-height:900px) and (orientation:landscape){
+  .ed-tools:has(button:nth-child(14)) button{flex-basis:44px;gap:1px;font-size:10.5px}
+  .ed-tools:has(button:nth-child(14)) .rg{width:29px;height:29px}
+  .ed-tools:has(button:nth-child(14)) .rg svg{width:15px;height:15px}
+}
+@media (min-width:700px) and (min-height:600px) and (orientation:landscape){
+  .ed-panel:not([data-v="lut"]):not([data-v^="sfx"]) .ed-chips:not(.sm){flex-wrap:wrap;overflow:visible}
+}

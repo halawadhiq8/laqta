@@ -410,7 +410,7 @@ export function createEditor(root, opts){
   addEventListener('error', e => lqErr('js', e.error || e.message)); addEventListener('unhandledrejection', e => lqErr('promise', e.reason));
   function dbg(){ const el = root.querySelector('.ed-dbg'); if(!dbgOn){ if(el) el.hidden = true; return; } const n = performance.now(); if(n - dbgLast < 200) return; dbgLast = n;
     const c = P.clips[ci], s = c && SRC[c.s], v = s && s.kind === 'vid' ? s.el : null;
-    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v36${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
+    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v37${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
   let raf = 0; function loop(now){ raf = requestAnimationFrame(loop); dbgFr++; if(root.hidden && !exporting) return; try{ step(now); }catch(e){ lqErr('step', e); } try{ if(playing || dirtyF || anim()){ dirtyF = false; render(); } }catch(e){ lqErr('render', e); } try{ if(playing) syncUI(); }catch(e){ lqErr('ui', e); } dbg(); }
   raf = requestAnimationFrame(loop);
 
@@ -440,10 +440,13 @@ export function createEditor(root, opts){
     groups.forEach((s, i) => { const d = (to - from) * wt[i] / sum; P.items.push({id:uid(), kind:'cap', text:s, at:a, dur:d}); a += d; }); return groups.length; }
 
   // ---------- الشكل ----------
-  let pps = 46; // بكسل لكل ثانية بالتايملاين
-  function layout(){ if(!P.clips.length) return; const r = outRatio(), w = Math.min(stage.clientWidth - 16, (stage.clientHeight - 8) * r), h = w / r; if(w < 10) return;
+  const PADQ = matchMedia('(min-width:700px) and (min-height:600px)'), pad = () => PADQ.matches; // الآيباد: مقاطع ومسارات أكبر
+  let pps = pad() ? 64 : 46; // بكسل لكل ثانية بالتايملاين
+  function layout(){ if(!P.clips.length) return; const r = outRatio(); root.classList.toggle('wide', r > 1.05); const w = Math.min(stage.clientWidth - 16, (stage.clientHeight - 8) * r), h = w / r; if(w < 10) return;
     cv.style.width = under.style.width = w + 'px'; cv.style.height = under.style.height = h + 'px'; if(!exporting){ const k = Math.min(devicePixelRatio || 1, 2), pw = Math.round(w * k), ph = Math.round(h * k); if(cv.width !== pw || cv.height !== ph){ cv.width = pw; cv.height = ph; } if(glc.width !== pw || glc.height !== ph){ glc.width = pw; glc.height = ph; } } dirtyF = true; }
   new ResizeObserver(layout).observe(stage); addEventListener('resize', layout);
+  // تدوير الجهاز: التايملاين ينرسم من جديد عشان الخط الأبيض يبقى على مكانه
+  let tlW = 0; new ResizeObserver(() => { const w = tl.clientWidth; if(!w || w === tlW) return; tlW = w; if(P && P.clips && !exporting){ tlUser = false; renderTL(); } }).observe(tl);
 
   // ---------- التايملاين ----------
   let tlSet = -1, tlUser = false, tlUT = 0;
@@ -451,20 +454,20 @@ export function createEditor(root, opts){
     const sc = selClip();
     track.innerHTML = P.clips.map((c, i) => `<div class="ed-clip${c === sc ? ' on' : ''}${SRC[c.s].kind === 'img' ? ' im' : ''}" data-i="${i}" style="width:${Math.max(8, dur(c) * pps)}px">${c.tr !== 'none' && i ? `<em class="trm">${ic('tr')}</em>` : ''}<canvas></canvas><span>${c.sp !== 1 ? c.sp + 'x · ' : ''}${fmt(dur(c)).replace(/^00:/, '')}${c.vol === 0 ? ' · صامت' : ''}</span>${c === sc ? '<b class="hl"></b><b class="hr"></b>' : ''}</div>`).join('') + `<button class="ed-plus" data-plus aria-label="إضافة">${ic('plus')}</button>`;
     root.classList.toggle('empty', !P.clips.length);
-    track.querySelectorAll('.ed-clip').forEach(el => { const c = P.clips[+el.dataset.i], s = SRC[c.s], cvs = el.querySelector('canvas'), W = Math.max(8, Math.round(dur(c) * pps)), H = 112; cvs.width = W * 2; cvs.height = H;
+    track.querySelectorAll('.ed-clip').forEach(el => { const c = P.clips[+el.dataset.i], s = SRC[c.s], cvs = el.querySelector('canvas'), W = Math.max(8, Math.round(dur(c) * pps)), H = pad() ? 144 : 112; cvs.width = W * 2; cvs.height = H;
       const g = cvs.getContext('2d'); g.fillStyle = '#222'; g.fillRect(0, 0, W * 2, H); if(!s.th.length) return; const tw = H;
       for(let x = 0; x < W * 2; x += tw){ const tt = c.in + (x + tw / 2) / 2 / pps * c.sp; let best = s.th[0]; for(const th of s.th) if(Math.abs(th.t - tt) < Math.abs(best.t - tt)) best = th; const cw = best.c.width, ch = best.c.height, m = Math.min(cw, ch); g.drawImage(best.c, (cw - m) / 2, (ch - m) / 2, m, m, x, 0, H, H); } });
     const isSel = (k, id) => sel && sel.k === k && sel.id === id;
     // العناصر اللي تتداخل بالوقت تنزل بصف ثاني
     const ends = [], row = {}; [...P.items].sort((a, b) => (a.kind === 'cap') - (b.kind === 'cap') || a.at - b.at).forEach(g => { let r = ends.findIndex(e => e <= g.at + .01); if(r < 0){ r = ends.length; ends.push(0); } ends[r] = g.at + Math.max(g.dur, 14 / pps); row[g.id] = r; });
-    laneV.style.height = Math.max(1, ends.length) * 32 + 'px';
-    laneV.innerHTML = P.items.map(g => { const d = G.TYPES[g.type], nm = g.kind === 'cap' ? g.text : (d ? d.name : g.type); return `<div ${g.kind === 'cap' ? 'translate="no" ' : ''}class="ed-bar-it ${g.kind === 'cap' ? 'cap' : 'gfx'}${isSel('item', g.id) ? ' on' : ''}" data-k="item" data-id="${g.id}" style="left:${half + g.at * pps}px;top:${row[g.id] * 32}px;width:${Math.max(14, g.dur * pps)}px">${esc(nm)}</div>`; }).join('');
+    laneV.style.height = Math.max(1, ends.length) * (pad() ? 38 : 32) + 'px';
+    laneV.innerHTML = P.items.map(g => { const d = G.TYPES[g.type], nm = g.kind === 'cap' ? g.text : (d ? d.name : g.type); return `<div ${g.kind === 'cap' ? 'translate="no" ' : ''}class="ed-bar-it ${g.kind === 'cap' ? 'cap' : 'gfx'}${isSel('item', g.id) ? ' on' : ''}" data-k="item" data-id="${g.id}" style="left:${half + g.at * pps}px;top:${row[g.id] * (pad() ? 38 : 32)}px;width:${Math.max(14, g.dur * pps)}px">${esc(nm)}</div>`; }).join('');
     laneA.innerHTML = (P.music ? `<div class="ed-bar-it mus${sel && sel.k === 'music' ? ' on' : ''}" data-k="music" style="left:${half + P.music.at * pps}px;width:${Math.max(14, Math.min(P.music.buf.duration, T0 - P.music.at) * pps)}px">${ic('music')} ${esc(P.music.name)}</div>` : '')
       + P.sfx.map(x => `<div class="ed-bar-it sfx${isSel('sfx', x.id) ? ' on' : ''}" data-k="sfx" data-id="${x.id}" style="left:${half + x.at * pps}px">${esc(SFXN[x.name] || x.name)}</div>`).join('');
     const step = pps >= 40 ? 1 : pps >= 18 ? 2 : 5; let rh = '';
     for(let s0 = 0; s0 <= T0 + .001; s0 += step){ const lab = (s0 / step) % 2 === 0; rh += `<i class="${lab ? 'lb' : ''}" style="left:${half + s0 * pps}px">${lab ? '<b>' + String(s0 / 60 | 0).padStart(2, '0') + ':' + String(Math.round(s0 % 60)).padStart(2, '0') + '</b>' : ''}</i>`; }
     ruler.style.width = (T0 * pps + half * 2) + 'px'; ruler.innerHTML = rh;
-    const addW = Math.max(150, Math.min(T0 * pps, 260));
+    const addW = Math.max(pad() ? 200 : 150, Math.min(T0 * pps, 260));
     if(!P.items.length){ laneV.style.height = ''; laneV.innerHTML = `<button class="ed-add" data-go="motion" style="left:${half}px;width:${addW}px">${ic('plus')}<span>إضافة نص أو موشن</span></button>`; }
     if(!P.music && !P.sfx.length) laneA.innerHTML = `<button class="ed-add" data-go="sfx" style="left:${half}px;width:${addW}px">${ic('plus')}<span>إضافة صوت</span></button>`;
     $('.du').textContent = fmt(T0); syncUI(); }
@@ -604,7 +607,8 @@ export function createEditor(root, opts){
     // نفس اللوحة ترجع ترسم: نحفظ مكان كل قائمة (فوق/تحت ويمين/يسار) عشان ما ترجع لأولها
     const same = panel.dataset.v === k && !panel.hidden, sc = [];
     if(same){ sc.push(['', panel.scrollTop, 0, 0]); panel.querySelectorAll('*').forEach((el, i) => { if(el.scrollLeft || el.scrollTop) sc.push([el.className + '|' + i + '|' + el.childElementCount, el.scrollTop, el.scrollLeft]); }); }
-    panel.innerHTML = h; panel.dataset.v = k; panel.hidden = false; layout();
+    const ph = toolList().find(x => x[0] === k) || MAIN_V.find(x => x[0] === k) || (k === 'sfxpick' ? ['', '', 'SFX'] : k === 'mvol' ? ['', '', 'موسيقى'] : ['', '', '']);
+    panel.innerHTML = `<div class="ed-ph"><b>${ph[2]}</b><button data-pclose aria-label="إغلاق">${ic('x')}</button></div>` + h; panel.dataset.v = k; panel.hidden = false; layout();
     panel.querySelectorAll('canvas[data-bgth]').forEach(cv2 => BGS.find(x => x[0] === cv2.dataset.bgth)[2](cv2.getContext('2d'), cv2.width, cv2.height));
     if(same){ panel.scrollTop = sc[0][1]; const all = panel.querySelectorAll('*'); sc.slice(1).forEach(([key, t, l]) => { const i = +key.split('|')[1], el = all[i]; if(el && el.className + '|' + i + '|' + el.childElementCount === key){ el.scrollTop = t; el.scrollLeft = l; } }); } if(k === 'lut') lutThumbs(); if(k === 'motion'){ gfxThumbs(); wheelsView(); } }
 
@@ -650,7 +654,7 @@ export function createEditor(root, opts){
       + row('Hue', HV[hslI], -100, `data-hsl="${hslI}"`, 'tr-hue') + row('Saturation', HV[8 + hslI], -100, `data-hsl="${8 + hslI}"`, 'tr-hs') + row('Luminance', HV[16 + hslI], -100, `data-hsl="${16 + hslI}"`, 'tr-hl') + `</div>`; }
     return h; }
   function lutPanel(c){ const cat = LCATS.find(x => x[0] === lutCat) || LCATS[3]; let h = `<div class="ed-chips">${LCATS.map(([k, n]) => `<button data-lc="${k}" class="${k === lutCat ? 'on' : ''}">${n}</button>`).join('')}<button data-lmulti class="stk${lutMulti ? ' on' : ''}" translate="no">${ic('plus')}Stack</button></div>`;
-    const stl = stList(c.lut), item = (key, name, extra = '') => `<button class="ed-lt${(lutMulti ? stl.includes(key) : c.lut === key) ? ' on' : ''}" data-lut="${key}">${lutMulti && stl.includes(key) ? `<b class="st-n">${stl.indexOf(key) + 1}</b>` : ''}<canvas data-th="${key}" width="64" height="80"></canvas><span>${esc(name)}</span>${extra}</button>`;
+    const stl = stList(c.lut), item = (key, name, extra = '') => `<button class="ed-lt${(lutMulti ? stl.includes(key) : c.lut === key) ? ' on' : ''}" data-lut="${key}">${lutMulti && stl.includes(key) ? `<b class="st-n">${stl.indexOf(key) + 1}</b>` : ''}<canvas data-th="${key}" width="${pad() ? 96 : 64}" height="${pad() ? 120 : 80}"></canvas><span>${esc(name)}</span>${extra}</button>`;
     let note = '';
     if(lutCat === 'mine') h += `<div class="ed-luts"><button class="ed-lt imp" data-imp>${ic('up')}<span>رفع .cube</span></button>${CUBES.map(x => `<button class="ed-lt${c.lut === 'cube:' + x.id ? ' on' : ''}" data-lut="cube:${x.id}"><i class="cb">${x.n}³</i><span>${esc(x.name)}</span></button>`).join('')}</div>`, note = 'ارفع ملفات .cube من عندك (مثل لوتات DJI أو سوني الرسمية) وتنحفظ للمرة الجاية.';
     else if(lutCat === 'conv'){ const cos = [...new Set(CVI.map(p => p.co))]; if(!cos.includes(convCo)) convCo = cos[0] || '';
@@ -714,9 +718,9 @@ export function createEditor(root, opts){
       <div class="ed-row"><label>الحجم</label><input type="range" data-cf="size" min="40" max="140" value="${S.size}"><output>${S.size}</output></div>
       <div class="ed-row"><label>لون النص</label><input type="color" data-cf="color" value="${S.color}"></div><div class="ed-row"><label>لون التمييز</label><input type="color" data-cf="accent" value="${S.accent}"></div>
       <p class="ed-note">اسحب الكابشن على الصورة لفوق أو تحت.</p>`; }
-  let thJob = 0; async function lutThumbs(){ const job = ++thJob, c = P.clips[ci], s = c && SRC[c.s]; if(!s) return; const el = s.el; if(s.kind === 'vid' && el.readyState < 2) return; const W = 64, H = 80, b = document.createElement('canvas'); b.width = W; b.height = H; const g = b.getContext('2d', {willReadFrequently:true});
+  let thJob = 0; async function lutThumbs(){ const job = ++thJob, c = P.clips[ci], s = c && SRC[c.s]; if(!s) return; const el = s.el; if(s.kind === 'vid' && el.readyState < 2) return; const W = pad() ? 96 : 64, H = pad() ? 120 : 80, b = document.createElement('canvas'); b.width = W; b.height = H; const g = b.getContext('2d', {willReadFrequently:true});
     const va = s.w / s.h, r = W / H; let sw = s.w, sh2 = s.h; if(va > r) sw = sh2 * r; else sh2 = sw / r; g.drawImage(el, (s.w - sw) / 2, (s.h - sh2) / 2, sw, sh2, 0, 0, W, H); const src = g.getImageData(0, 0, W, H);
-    for(const cvs of panel.querySelectorAll('canvas[data-th]')){ if(job !== thJob) return; const k = cvs.dataset.th, d = new ImageData(new Uint8ClampedArray(src.data), W, H); if(k !== 'none'){ if(LOOKS[k]) gradePx(d.data, W, H, k, 1, null); else { const tb = lutTable(k); if(tb) applyTable(d.data, tb[1], tb[0]); } } cvs.getContext('2d').putImageData(d, 0, 0); await new Promise(r2 => setTimeout(r2, 0)); } }
+    for(const cvs of panel.querySelectorAll('canvas[data-th]')){ if(job !== thJob) return; const k = cvs.dataset.th, d = new ImageData(new Uint8ClampedArray(src.data), W, H); if(k !== 'none'){ if(LOOKS[k]) gradePx(d.data, W, H, k, 1, null); else { const tb = lutTable(k); if(tb) applyTable(d.data, tb[1], tb[0]); } } if(cvs.width !== W){ cvs.width = W; cvs.height = H; } cvs.getContext('2d').putImageData(d, 0, 0); await new Promise(r2 => setTimeout(r2, 0)); } }
   const loadFont = f => document.fonts && document.fonts.load(G.H.F(f, 60), 'أبجد abc').then(() => dirtyF = true).catch(() => {});
 
   let cwd = null, cwT = 0;
@@ -747,7 +751,7 @@ export function createEditor(root, opts){
     else if(cur === 'fx'){ setVal(c => c.fx[fxK] = v); o.textContent = v; panel.querySelector(`[data-fx="${fxK}"]`).classList.toggle('set', !!v); }
     else if(cur === 'lut'){ setVal(c => c.lk = v / 100); o.textContent = v + '%'; }
     else if(key === 'vol'){ setVal(c => c.vol = v / 100); o.textContent = v + '%'; if(va) va.g.gain.value = P.clips[ci].vol; renderTL(); } });
-  panel.addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; const d = b.dataset, c = target();
+  panel.addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; if('pclose' in b.dataset){ stopPrev(); return view(''); } const d = b.dataset, c = target();
     if(d.bg) return pickBg(d.bg);
     if('caradd' in d){ carFor = {to:d.to}; return $('#fCar').click(); } if(d.gv){ carFor = {id:G.CARNOW, v:d.gv}; return $('#fCar').click(); }
     if('car' in d){ if(d.to === 'now'){ GAR.pick(d.car); carsChanged(); } else { const g = selItem(); if(!g) return; g.p[d.to] = g.p[d.to] === d.car ? '' : d.car; dirtyF = true; commit(); } return view(cur); }

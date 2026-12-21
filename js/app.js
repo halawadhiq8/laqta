@@ -1,5 +1,5 @@
 /* لقطة — الصفحة الرئيسية: تختار الفيديو وتفتح المحرر */
-import {createEditor, ic, LIB, SFX_COUNT} from './editor.js?v=36';
+import {createEditor, ic, LIB, SFX_COUNT} from './editor.js?v=37';
 import {LOOKS} from './looks.js';
 
 const G = window.MontajiGFX, $ = s => document.querySelector(s);

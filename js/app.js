@@ -1,5 +1,6 @@
 /* لقطة — الصفحة الرئيسية: تختار الفيديو وتفتح المحرر */
-import {createEditor, ic, LIB, SFX_COUNT} from './editor.js?v=41';
+import {createEditor, ic, LIB, SFX_COUNT} from './editor.js?v=42';
+{ const v = document.getElementById('ver'); if (v) v.textContent = 'v' + (new URL(import.meta.url).searchParams.get('v') || ''); }
 import {LOOKS} from './looks.js';
 
 const G = window.MontajiGFX, $ = s => document.querySelector(s);

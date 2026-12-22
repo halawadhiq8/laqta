@@ -26,6 +26,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 .hm-nav{display:flex;align-items:center;justify-content:space-between}
 .logo{display:flex;align-items:center;gap:11px}
 .logo b{font-size:18px;font-weight:600}
+.logo .ver{font:600 10.5px/1 Rubik,system-ui,sans-serif;letter-spacing:.4px;color:var(--c5);padding:4px 7px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);direction:ltr}
 .vf{position:relative;width:30px;height:24px;flex:none;--k:#fff;background:
   linear-gradient(var(--k),var(--k)) 0 0/8px 1.6px no-repeat,linear-gradient(var(--k),var(--k)) 0 0/1.6px 8px no-repeat,
   linear-gradient(var(--k),var(--k)) 100% 0/8px 1.6px no-repeat,linear-gradient(var(--k),var(--k)) 100% 0/1.6px 8px no-repeat,

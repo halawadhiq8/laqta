@@ -656,3 +656,11 @@ input[type=range]::-moz-range-track{height:4px;background:var(--c3)}
 .ed-clip .pxm{position:absolute;top:0;bottom:0;pointer-events:none;background-size:8px 8px;background-image:conic-gradient(rgba(233,147,32,.95) 25%,transparent 0 50%,rgba(233,147,32,.6) 0 75%,transparent 0);max-width:50%}
 .ed-clip .pxm.i{left:0;-webkit-mask:linear-gradient(90deg,#000,transparent);mask:linear-gradient(90deg,#000,transparent)}.ed-clip .pxm.o{right:0;-webkit-mask:linear-gradient(270deg,#000,transparent);mask:linear-gradient(270deg,#000,transparent)}
 @media (min-width:700px) and (min-height:600px){.px-strip button{width:104px;font-size:12px}}
+/* v43: شريط أدوات أكبر للجوال */
+@media (max-width:699px),(max-height:599px){
+  .ed-tools{padding:6px}
+  .ed-tools button{min-width:68px;height:80px;gap:6px;font-size:12px;padding:0 5px}
+  .ed-tools .rg{width:50px;height:50px}
+  .ed-tools .rg::before{inset:3.5px}
+  .ed-tools .rg svg{width:23px;height:23px}
+}

@@ -748,3 +748,12 @@ html:not(.lq-en) .hp-go svg{transform:scaleX(-1)}
 .pj-row .pj-meta span{font-size:12px;color:var(--mut)}
 .pj-empty{text-align:center;color:var(--mut);font-size:13px;margin:30px 0 0}
 .pj-list .pj-new{align-self:stretch}
+/* v52: السرعة — بدون تغبيش حي (يثقل الآيفون خصوصاً فوق الفيديو)، والخلفيات أثبت شوي عشان يظل نفس الشكل */
+*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.glow i{filter:none;opacity:.6}
+.gc-orb::after{filter:none}
+.ed-panel{background:rgba(16,36,44,.96)}
+.ed-top button{background:rgba(19,43,53,.85)}
+.ed-out{background:rgba(5,12,14,.97)}
+.glass-card{background:linear-gradient(160deg,rgba(57,92,98,.55),rgba(22,46,52,.6))}
+.hm-stats,.hm-proj{background:rgba(19,43,53,.7)}

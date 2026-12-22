@@ -28,7 +28,7 @@
       M.ok = true;
     })().catch(e => { M.ing = null; throw e; }));
     G.MAPS = { load: M.load, get ready() { return M.ok; }, find: s => find(s) };
-    if (typeof window !== 'undefined') setTimeout(() => M.load().catch(() => {}), 2500);
+    // الخرائط (٢ ميقا) ما تنحمّل إلا لما تنطلب: لما تفتح قسم الخرائط أو مشروع فيه خريطة
     const ready = () => M.ok || (M.load().catch(() => {}), false);
     const wait = (c, full) => { const x = full ? W / 2 : 0, y = full ? H / 2 : 0, a = (Date.now() / 260) % TAU; ring(c, x, y, 46, 'rgba(255,255,255,.18)', 9); ring(c, x, y, 46, '#FFFFFF', 9, a, a + 1.6); };
 

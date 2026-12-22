@@ -4,9 +4,9 @@
 import {LOOKS, GROUPS, NOTES, lut as lookLut, process as gradePx} from './looks.js';
 import {BGS} from './bgs.js';
 import * as GAR from './garage.js';
-import {CS as CAPS100, CATS as CAPCATS, BY as CAPBY, drawCapX, presetCap} from './capstyles.js?v=51';
-import * as ST from './store.js?v=51';
-import {createPX, createLab, PXS, PXI, PALS, DIRS, SHAPES, NODIR, pxNew, GT, loadGT} from './pixel.js?v=51';
+import {CS as CAPS100, CATS as CAPCATS, BY as CAPBY, drawCapX, presetCap} from './capstyles.js?v=52';
+import * as ST from './store.js?v=52';
+import {createPX, createLab, PXS, PXI, PALS, DIRS, SHAPES, NODIR, pxNew, GT, loadGT} from './pixel.js?v=52';
 const G = window.MontajiGFX;
 // بدون إيموجي نهائياً: أي نص ينرسم بالكانفس (موشن، كابشن، نصوص المستخدم) ينشال منه الإيموجي
 const EMO = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u20E3\u200D]/gu;
@@ -458,8 +458,8 @@ export function createEditor(root, opts){
   addEventListener('error', e => lqErr('js', e.error || e.message)); addEventListener('unhandledrejection', e => lqErr('promise', e.reason));
   function dbg(){ const el = root.querySelector('.ed-dbg'); if(!dbgOn){ if(el) el.hidden = true; return; } const n = performance.now(); if(n - dbgLast < 200) return; dbgLast = n;
     const c = P.clips[ci], s = c && SRC[c.s], v = s && s.kind === 'vid' ? s.el : null;
-    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v51${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
-  let raf = 0; function loop(now){ raf = requestAnimationFrame(loop); dbgFr++; if(root.hidden && !exporting) return; try{ step(now); }catch(e){ lqErr('step', e); } try{ if(playing || dirtyF || anim()){ dirtyF = false; render(); } }catch(e){ lqErr('render', e); } try{ if(playing) syncUI(); }catch(e){ lqErr('ui', e); } dbg(); }
+    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v52${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
+  let raf = 0, lastAR = 0; /* وقت التوقف: الموشن والتأثيرات ترسم ١١ مرة بالثانية بدل ٦٠، عشان الجهاز يرتاح */ function loop(now){ raf = requestAnimationFrame(loop); dbgFr++; if(root.hidden && !exporting) return; try{ step(now); }catch(e){ lqErr('step', e); } try{ if(playing || dirtyF || (anim() && now - lastAR > 90)){ if(!playing) lastAR = now; dirtyF = false; render(); } }catch(e){ lqErr('render', e); } try{ if(playing) syncUI(); }catch(e){ lqErr('ui', e); } dbg(); }
   raf = requestAnimationFrame(loop);
 
   // ---------- الكابشن ----------
@@ -517,7 +517,7 @@ export function createEditor(root, opts){
       const audio = capAudio(only); if(!audio){ asrEnd(); say('الفيديو ما فيه صوت أقدر أسمعه'); return; }
       const segs = speechSegs(audio); if(!segs.length){ asrEnd(); say('ما سمعت كلام واضح بالفيديو'); return; }
       AP.segs = segs.map(g => g.audio.length / 16000); AP.tot = AP.segs.reduce((a, b) => a + b, 0) || 1; AP.stage = 'load';
-      if(!asrW) asrW = new Worker(new URL('./asr-worker.js?v=51', import.meta.url), {type:'module'});
+      if(!asrW) asrW = new Worker(new URL('./asr-worker.js?v=52', import.meta.url), {type:'module'});
       const dl = {};
       asrW.onmessage = ({data:m}) => {
         if(m.t === 'dl'){ dl[m.file] = [m.loaded, m.total]; let a = 0, b = 0; for(const k in dl){ a += dl[k][0]; b += dl[k][1]; } AP.stage = 'dl'; AP.hadDl = true; AP.dl = a / Math.max(b, 1); }
@@ -1030,6 +1030,7 @@ export function createEditor(root, opts){
     await Promise.all(cues().map(c => sfxBuf(c.n)));
     const r = outRatio(), L = q === 2160 ? 3840 : 1920, W = r >= 1 ? L : Math.round(L * r / 2) * 2, H = r >= 1 ? Math.round(L / r / 2) * 2 : L, T0 = total();
     const o = sheet(`<b>جاري التصدير…</b><p>${W}×${H} · ${fmt(T0)}<br>خل الشاشة مفتوحة لين يخلص</p><i><s></s></i><div><button class="no">إلغاء</button></div>`);
+    if(P.items.some(g => /^map_/.test(g.type)) && G.MAPS) await G.MAPS.load().catch(() => {});
     exporting = true; cv.width = glc.width = W; cv.height = glc.height = H; dirtyF = true;
     const vs = cv.captureStream(30), dest = actx ? actx.createMediaStreamDestination() : null; if(dest) master.connect(dest);
     const ms = new MediaStream([...vs.getVideoTracks(), ...(dest ? dest.stream.getAudioTracks() : [])]), chunks = [], bps = q === 2160 ? 45e6 : 16e6;
@@ -1045,6 +1046,7 @@ export function createEditor(root, opts){
     // نصدّر بدقة الصورة الأصلية بدون تكبير: القص ياخذ أكبر مساحة تطلع من الصورة
     let W, H; if(P.fit === 'cover'){ if(r > s.w / s.h){ W = s.w; H = Math.round(s.w / r); } else { H = s.h; W = Math.round(s.h * r); } } else if(r >= 1){ W = big; H = Math.round(big / r); } else { H = big; W = Math.round(big * r); }
     const k = Math.min(1, 4096 / Math.max(W, H)); W = Math.round(W * k); H = Math.round(H * k);
+    if(P.items.some(g => /^map_/.test(g.type)) && G.MAPS) await G.MAPS.load().catch(() => {});
     exporting = true; sel = null; view(''); tool(); const ow = cv.width, oh = cv.height; cv.width = glc.width = W; cv.height = glc.height = H; render();
     const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', .94)); cv.width = glc.width = ow; cv.height = glc.height = oh; exporting = false; dirtyF = true;
     if(!blob){ say('ما قدرت أصدّر الصورة'); return; } done(sheet(''), blob, 'laqta-' + Date.now().toString(36) + '.jpg', `${W}×${H} · ${(blob.size / 1048576).toFixed(1)} ميقا`, false); }

@@ -4,7 +4,8 @@
 import {LOOKS, GROUPS, NOTES, lut as lookLut, process as gradePx} from './looks.js';
 import {BGS} from './bgs.js';
 import * as GAR from './garage.js';
-import {createPX, createLab, PXS, PXI, PALS, DIRS, SHAPES, NODIR, pxNew, GT, loadGT} from './pixel.js?v=47';
+import {CS as CAPS100, CATS as CAPCATS, BY as CAPBY, drawCapX, presetCap} from './capstyles.js?v=48';
+import {createPX, createLab, PXS, PXI, PALS, DIRS, SHAPES, NODIR, pxNew, GT, loadGT} from './pixel.js?v=48';
 const G = window.MontajiGFX;
 // بدون إيموجي نهائياً: أي نص ينرسم بالكانفس (موشن، كابشن، نصوص المستخدم) ينشال منه الإيموجي
 const EMO = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u20E3\u200D]/gu;
@@ -456,30 +457,12 @@ export function createEditor(root, opts){
   addEventListener('error', e => lqErr('js', e.error || e.message)); addEventListener('unhandledrejection', e => lqErr('promise', e.reason));
   function dbg(){ const el = root.querySelector('.ed-dbg'); if(!dbgOn){ if(el) el.hidden = true; return; } const n = performance.now(); if(n - dbgLast < 200) return; dbgLast = n;
     const c = P.clips[ci], s = c && SRC[c.s], v = s && s.kind === 'vid' ? s.el : null;
-    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v47${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
+    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v48${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
   let raf = 0; function loop(now){ raf = requestAnimationFrame(loop); dbgFr++; if(root.hidden && !exporting) return; try{ step(now); }catch(e){ lqErr('step', e); } try{ if(playing || dirtyF || anim()){ dirtyF = false; render(); } }catch(e){ lqErr('render', e); } try{ if(playing) syncUI(); }catch(e){ lqErr('ui', e); } dbg(); }
   raf = requestAnimationFrame(loop);
 
   // ---------- الكابشن ----------
-  function drawCap(c2, g, lt, W, H, Uu){ const S = P.cap, words = String(g.text).split(/\s+/).filter(Boolean); if(!words.length) return;
-    const k = lt / g.dur, wi = Math.min(words.length - 1, Math.floor(k * words.length)), inK = clamp(lt / .18, 0, 1), sz = S.size;
-    c2.save(); c2.translate(W / 2, S.y * H); c2.scale(Uu, Uu); c2.direction = 'rtl'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.font = G.H.F(S.font, sz); c2.lineJoin = 'round';
-    const st = S.style; let text = words.join(' ');
-    if(st === 'word') text = words[wi];
-    if(st === 'type'){ const n = Math.ceil(clamp(lt / Math.max(.3, g.dur * .7), 0, 1) * text.length); text = text.slice(0, n); }
-    const lines = G.H.lines(c2, text, 900), lh = sz * 1.25, y0 = -(lines.length - 1) * lh / 2;
-    if(st === 'word' || st === 'bold' || st === 'outline'){ const sc = st === 'word' ? .7 + .3 * G.H.E.back(clamp((lt - wi * g.dur / words.length) / .16, 0, 1)) : .85 + .15 * G.H.E.back(inK); c2.scale(sc, sc); }
-    c2.globalAlpha = st === 'cinema' ? inK : 1;
-    lines.forEach((ln, i) => { const y = y0 + i * lh;
-      if(st === 'box'){ const w = c2.measureText(ln).width + sz * .7; c2.fillStyle = 'rgba(0,0,0,.78)'; G.H.rr(c2, -w / 2, y - sz * .68, w, sz * 1.36, sz * .3); c2.fill(); c2.fillStyle = S.color; c2.fillText(ln, 0, y); return; }
-      if(st === 'neon'){ c2.shadowColor = S.accent; c2.shadowBlur = sz * .5; c2.fillStyle = S.color; c2.fillText(ln, 0, y); c2.shadowBlur = sz * .2; c2.fillText(ln, 0, y); c2.shadowBlur = 0; return; }
-      if(st === 'cinema'){ c2.font = G.H.F(S.font, sz * .62); c2.shadowColor = 'rgba(0,0,0,.9)'; c2.shadowBlur = 8; c2.fillStyle = '#fff'; c2.fillText(ln, 0, y * .62); c2.shadowBlur = 0; return; }
-      if(st === 'karaoke'){ // كل كلمة بلونها: الحالية بلون التمييز
-        const ws = ln.split(' '), sp = c2.measureText(' ').width, wsW = ws.map(w => c2.measureText(w).width), tw = wsW.reduce((a, b) => a + b, 0) + sp * (ws.length - 1); let x = tw / 2; let base = 0; for(let j = 0; j < i; j++) base += lines[j].split(' ').length;
-        c2.textAlign = 'right'; ws.forEach((w, j) => { const on = base + j === wi; c2.lineWidth = sz * .16; c2.strokeStyle = '#000'; c2.strokeText(w, x, y); c2.fillStyle = on ? S.accent : S.color; c2.fillText(w, x, y); x -= wsW[j] + sp; }); c2.textAlign = 'center'; return; }
-      if(st === 'outline' || st === 'word'){ c2.lineWidth = sz * .2; c2.strokeStyle = '#000'; c2.strokeText(ln, 0, y); c2.fillStyle = st === 'word' ? S.accent : S.color; c2.fillText(ln, 0, y); return; }
-      c2.shadowColor = 'rgba(0,0,0,.6)'; c2.shadowBlur = sz * .3; c2.shadowOffsetY = sz * .06; c2.fillStyle = S.color; c2.fillText(ln, 0, y); });
-    c2.restore(); }
+  function drawCap(c2, g, lt, W, H, Uu){ c2.save(); c2.translate(W / 2, P.cap.y * H); c2.scale(Uu, Uu); try{ drawCapX(c2, g, lt, P.cap); }catch(e){ lqErr('cap', e); } c2.restore(); }
   // يقسم الكلام لكابشنات ويوزعها على الوقت (الكلمة الطويلة تاخذ وقت أكثر)
   function makeCaps(txt, per, from, to){ const ws = txt.split(/\s+/).filter(Boolean); if(!ws.length) return 0; const groups = []; for(let i = 0; i < ws.length; i += per) groups.push(ws.slice(i, i + per).join(' '));
     const wt = groups.map(s => s.length + 4), sum = wt.reduce((a, b) => a + b, 0); let a = from; P.items = P.items.filter(x => !(x.kind === 'cap' && x.at >= from - .01 && x.at < to));
@@ -489,7 +472,7 @@ export function createEditor(root, opts){
   const ASR_M = IOS && !matchMedia('(min-width:700px)').matches ? 'base' : 'small'; // الآيفون: نموذج أخف (80 ميقا) عشان الذاكرة
   let asrW = null, asrBusy = false, asrLang = 'arabic', asrScope = 'all', capMan = false, capPerV = 3;
   // بعد ما يخلص (أو تلغيه) نسكر العامل عشان الذاكرة ترجع للمحرر وما يعلق الجوال
-  function asrEnd(){ asrBusy = false; if(asrW){ try{ asrW.terminate(); }catch(e){} asrW = null; } if(cur === 'caps') view('caps'); }
+  function asrEnd(){ asrBusy = false; apStop(); if(asrW){ try{ asrW.terminate(); }catch(e){} asrW = null; } if(cur === 'caps') view('caps'); }
   function capAudio(only){ const R = 16000, T = total(), out = new Float32Array(Math.max(1, Math.ceil(T * R))), st = starts(); let any = false;
     P.clips.forEach((c, i) => { if(only != null && i !== only) return; const so = SRC[c.s], b = so && so.buf; if(!b) return; any = true; const sr = b.sampleRate, nc = b.numberOfChannels, ch = []; for(let k = 0; k < nc; k++) ch.push(b.getChannelData(k));
       const a = Math.floor(st[i] * R), e = Math.min(out.length, Math.floor((st[i] + dur(c)) * R));
@@ -501,7 +484,6 @@ export function createEditor(root, opts){
     const rg = []; for(const i of on){ const L = rg[rg.length - 1]; if(L && i - L[1] <= 50) L[1] = i; else rg.push([i, i]); }
     const out = []; for(let [a, b] of rg){ if(b - a < 10) continue; a = Math.max(0, a - 15); b = Math.min(n, b + 20); for(let s0 = a; s0 < b; s0 += 1400){ const s1 = Math.min(b, s0 + 1400); out.push({a:s0 * F / R, audio:x.slice(s0 * F, s1 * F)}); } }
     return out; }
-  function asrSay(m){ const el = $('#asrSt'); if(el){ el.textContent = m; el.hidden = !m; } if(m) say(m); }
   function capsFromWords(ws, per, A = 0, B = total()){ ws = ws.filter(w => /[\p{L}\p{N}]/u.test(w.text) && w.timestamp && w.timestamp[0] != null);
     // Whisper أحياناً يهلوس بالمقاطع اللي ما فيها كلام: نشيل الكلمة اللي تتكرر ورا بعض وايد
     ws = ws.filter((w, i) => { const k = x => x && x.text.trim(); let n = 0; for(let j = Math.max(0, i - 3); j <= Math.min(ws.length - 1, i + 3); j++) if(k(ws[j]) === k(w)) n++; return n < 3; }); if(!ws.length) return 0; const T = total(), groups = []; let cur = [];
@@ -511,20 +493,42 @@ export function createEditor(root, opts){
     groups.forEach((g, i) => { const a = Math.max(A, g[0].timestamp[0]), nx = groups[i + 1] ? groups[i + 1][0].timestamp[0] : Math.min(T, B); let e = (g[g.length - 1].timestamp[1] ?? a + .6) + .25; e = Math.min(Math.max(e, a + .5), nx, T); if(e - a < .15) return;
       P.items.push({id:uid(), kind:'cap', text:g.map(w => w.text.trim()).join(' ').replace(/[.،,]+$/, ''), at:a, dur:e - a}); });
     return groups.length; }
+  // ---------- عداد الكابشن التلقائي: شريط تقدم + ساعة + نسبة، يبان حتى لو سكرت اللوحة ----------
+  const AP = {stage:'', t0:0, dl:0, hadDl:false, segs:[], si:0, segT0:0, done:0, tot:1, rate:ASR_M === 'base' ? .6 : 1.6, timer:0, pct:0};
+  const mmss = s => { s = Math.max(0, Math.round(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+  const AP_TXT = {prep:'يجهز صوت الفيديو…', dl:'يحمّل الذكاء الاصطناعي (أول مرة بس)', load:'يشغّل الذكاء الاصطناعي…', run:'يسمع الفيديو ويكتب الكلام…', end:'يرتب الكابشن…'};
+  function apPct(){ const now = performance.now() / 1000, lo = AP.hadDl ? 45 : 12;
+    if(AP.stage === 'prep') return 3; if(AP.stage === 'dl') return 3 + AP.dl * 40; if(AP.stage === 'load') return lo - 3; if(AP.stage === 'end') return 99;
+    if(AP.stage === 'run'){ const len = (AP.segs[AP.si] || 0), f = len ? Math.min(.95, (now - AP.segT0) / (len * AP.rate + 1.5)) : 0; return lo + (98 - lo) * Math.min(1, (AP.done + f * len) / AP.tot); } return 0; }
+  function apLeft(){ if(AP.stage !== 'run') return ''; const now = performance.now() / 1000, len = AP.segs[AP.si] || 0, left = (AP.tot - AP.done - Math.min(len, (now - AP.segT0) / AP.rate)) * AP.rate; return left > 1 ? 'باقي تقريباً ' + mmss(left) : 'قرب يخلص'; }
+  function apDraw(){ AP.pct = Math.max(AP.pct, apPct()); const pc = Math.round(AP.pct), el = performance.now() / 1000 - AP.t0, txt = AP_TXT[AP.stage] || '', seg = AP.stage === 'run' && AP.segs.length > 1 ? ` (${AP.si + 1}/${AP.segs.length})` : '';
+    const box = $('#asrBox'); if(box){ box.querySelector('b').textContent = txt + seg; box.querySelector('i').style.width = pc + '%'; box.querySelector('[data-pc]').textContent = pc + '%'; box.querySelector('[data-tm]').textContent = mmss(el); box.querySelector('[data-lf]').textContent = apLeft(); }
+    let pill = root.querySelector('.asr-pill'); if(!pill){ pill = document.createElement('div'); pill.className = 'asr-pill'; pill.innerHTML = '<span class="sp"></span><span data-t></span><em></em>'; root.append(pill); }
+    pill.hidden = false; pill.querySelector('[data-t]').textContent = `كابشن ${pc}%`; pill.querySelector('em').textContent = mmss(el); pill.style.setProperty('--p', pc + '%'); }
+  function apStart(){ Object.assign(AP, {stage:'prep', t0:performance.now() / 1000, dl:0, hadDl:false, segs:[], si:0, done:0, tot:1, pct:0}); clearInterval(AP.timer); AP.timer = setInterval(apDraw, 250); apDraw(); }
+  function apStop(){ clearInterval(AP.timer); AP.stage = ''; const pill = root.querySelector('.asr-pill'); if(pill) pill.hidden = true; }
+  const apBox = () => `<div class="asr-box" id="asrBox"><div class="asr-top"><span class="sp"></span><b>${AP_TXT[AP.stage] || ''}</b><span data-pc>${Math.round(AP.pct)}%</span></div><div class="asr-bar"><i style="width:${Math.round(AP.pct)}%"></i></div><div class="asr-bot"><span data-tm>00:00</span><span data-lf></span></div></div>`;
   function capAuto(per){ if(asrBusy) return; if(!P.clips.length){ say('أضف فيديو أول'); return; } const only = asrScope === 'sel' && P.clips.length > 1 ? (sel && sel.k === 'clip' ? sel.i : ci) : null, st = starts(), A = only == null ? 0 : st[only], B = only == null ? total() : st[only] + dur(P.clips[only]);
-    if(only != null){ const so = SRC[P.clips[only].s]; if(so && so.adec === 1){ say('لحظة، أجهز صوت الفيديو…'); return; } } const audio = capAudio(only); if(!audio){ say('الفيديو ما فيه صوت أقدر أسمعه'); return; }
-    asrBusy = true; if(cur === 'caps') view('caps'); asrSay('يجهز الذكاء الاصطناعي…'); if(!asrW) asrW = new Worker(new URL('./asr-worker.js?v=47', import.meta.url), {type:'module'});
-    const dl = {};
-    asrW.onmessage = ({data:m}) => {
-      if(m.t === 'dl'){ dl[m.file] = [m.loaded, m.total]; let a = 0, b = 0; for(const k in dl){ a += dl[k][0]; b += dl[k][1]; } asrSay(`يحمّل الذكاء الاصطناعي ${Math.round(a / Math.max(b, 1) * 100)}% (أول مرة بس)`); }
-      else if(m.t === 'st' && m.s === 'run') asrSay('يسمع الفيديو ويكتب الكلام…');
-      else if(m.t === 'seg' && m.n > 1) asrSay(`يسمع الفيديو ويكتب الكلام… ${m.i + 1}/${m.n}`);
-      else if(m.t === 'done'){ asrEnd(); const words = m.words ? m.chunks : m.chunks.flatMap(c => { const ws = c.text.trim().split(/\s+/), [a, b] = c.timestamp, d = ((b ?? total()) - a) / ws.length; return ws.map((w, i) => ({text:w, timestamp:[a + i * d, a + (i + 1) * d]})); });
-        const n = capsFromWords(words, per, A, B); if(!n){ asrSay('ما سمعت كلام واضح بالفيديو'); return; } loadFont(P.cap.font); commit(); renderTL(); asrSay(''); say(`سويت ${n} كابشن`); seek(A); view('capst'); }
-      else if(m.t === 'err'){ asrEnd(); asrSay('ما قدرت أسمع الفيديو. تأكد من النت أول مرة وجرب مرة ثانية'); console.warn('asr', m.e); } };
-    asrW.onerror = e => { asrEnd(); asrSay('ما قدرت أشغّل الذكاء الاصطناعي على هذا الجهاز'); console.warn('asr', e.message); };
-    const segs = speechSegs(audio); if(!segs.length){ asrEnd(); asrSay('ما سمعت كلام واضح بالفيديو'); return; }
-    asrW.postMessage({t:'go', segs, lang:asrLang, words:true, model:ASR_M}, segs.map(g => g.audio.buffer)); }
+    if(only != null){ const so = SRC[P.clips[only].s]; if(so && so.adec === 1){ say('لحظة، أجهز صوت الفيديو…'); return; } }
+    asrBusy = true; apStart(); if(cur === 'caps') view('caps');
+    // نعطي الشاشة فرصة ترسم العداد قبل الشغل الثقيل
+    setTimeout(() => {
+      const audio = capAudio(only); if(!audio){ asrEnd(); say('الفيديو ما فيه صوت أقدر أسمعه'); return; }
+      const segs = speechSegs(audio); if(!segs.length){ asrEnd(); say('ما سمعت كلام واضح بالفيديو'); return; }
+      AP.segs = segs.map(g => g.audio.length / 16000); AP.tot = AP.segs.reduce((a, b) => a + b, 0) || 1; AP.stage = 'load';
+      if(!asrW) asrW = new Worker(new URL('./asr-worker.js?v=48', import.meta.url), {type:'module'});
+      const dl = {};
+      asrW.onmessage = ({data:m}) => {
+        if(m.t === 'dl'){ dl[m.file] = [m.loaded, m.total]; let a = 0, b = 0; for(const k in dl){ a += dl[k][0]; b += dl[k][1]; } AP.stage = 'dl'; AP.hadDl = true; AP.dl = a / Math.max(b, 1); }
+        else if(m.t === 'st' && m.s === 'load' && AP.stage !== 'dl') AP.stage = 'load';
+        else if(m.t === 'st' && m.s === 'run'){ AP.stage = 'run'; AP.segT0 = performance.now() / 1000; }
+        else if(m.t === 'seg'){ const now = performance.now() / 1000; if(m.i > 0){ const len = AP.segs[m.i - 1]; AP.done += len; const r = (now - AP.segT0) / Math.max(len, 1); AP.rate = AP.rate * .3 + r * .7; } AP.si = m.i; AP.segT0 = now; AP.stage = 'run'; }
+        else if(m.t === 'done'){ AP.stage = 'end'; apDraw(); asrEnd(); const words = m.words ? m.chunks : m.chunks.flatMap(c => { const ws = c.text.trim().split(/\s+/), [a, b] = c.timestamp, d = ((b ?? total()) - a) / ws.length; return ws.map((w, i) => ({text:w, timestamp:[a + i * d, a + (i + 1) * d]})); });
+          const n = capsFromWords(words, per, A, B); if(!n){ say('ما سمعت كلام واضح بالفيديو'); return; } loadFont(P.cap.font); commit(); renderTL(); say(`سويت ${n} كابشن`); seek(A); view('capst'); }
+        else if(m.t === 'err'){ asrEnd(); say('ما قدرت أسمع الفيديو. تأكد من النت أول مرة وجرب مرة ثانية'); console.warn('asr', m.e); } };
+      asrW.onerror = e => { asrEnd(); say('ما قدرت أشغّل الذكاء الاصطناعي على هذا الجهاز'); console.warn('asr', e.message); };
+      asrW.postMessage({t:'go', segs, lang:asrLang, words:true, model:ASR_M}, segs.map(g => g.audio.buffer));
+    }, 60); }
 
   // ---------- الشكل ----------
   const PADQ = matchMedia('(min-width:700px) and (min-height:600px)'), pad = () => PADQ.matches; // الآيباد: مقاطع ومسارات أكبر
@@ -765,7 +769,7 @@ export function createEditor(root, opts){
       const v = g.at + Math.min(g.dur * .55, 1.5); if(!playing && P.mode !== 'photo' && (panel.dataset.v !== 'edit' || panel.hidden || t < g.at + .3) && (t < v || t > g.at + g.dur - .4)) seek(Math.min(v, total())); }
     else if(k === 'time'){ const g = selItem(); if(!g) return view(''); h = `<div class="ed-row"><label>يبدأ</label>${slider(Math.round(g.at * 10), 0, Math.round(total() * 10), fmt(g.at), 'at')}</div><div class="ed-row"><label>المدة</label>${slider(Math.round(g.dur * 10), 3, Math.max(30, Math.round(total() * 10)), g.dur.toFixed(1) + ' ث', 'dur')}</div><div class="ed-chips"><button data-here>يبدأ عند الخط الأبيض</button></div>`; }
     else if(k === 'caps') h = `<button class="ed-bigai" data-capai ${asrBusy ? 'disabled' : ''}>${ic('cc')}<span><b>اسمع الفيديو واكتب الكابشن</b><small>يسمع الكلام ويكتبه بوقته، بدون ما تكتب شي</small></span></button>
-        <div class="ed-scope" id="asrSt" ${asrBusy ? '' : 'hidden'}></div>${asrBusy ? '<div class="ed-chips"><button data-capstop>إلغاء</button></div>' : ''}
+        ${asrBusy ? apBox() + '<div class="ed-chips"><button data-capstop>إلغاء</button></div>' : ''}
         ${P.clips.length > 1 ? `<div class="ed-row"><label>على</label><select id="asrScope">${[['all', 'كل الفيديوات'], ['sel', 'الفيديو المحدد']].map(([v, l]) => `<option value="${v}" ${v === asrScope ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
         <div class="ed-row"><label>لغة الكلام</label><select id="asrLang">${[['arabic', 'العربية'], ['english', 'English'], ['auto', 'تلقائي']].map(([v, l]) => `<option value="${v}" ${v === asrLang ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="ed-row"><label>كلمات بكل جملة</label><select id="capPer">${[1, 2, 3, 4, 5, 6].map(n => `<option ${n === capPerV ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
@@ -785,7 +789,7 @@ export function createEditor(root, opts){
     const ph = toolList().find(x => x[0] === k) || MAIN_V.find(x => x[0] === k) || (k === 'sfxpick' ? ['', '', 'SFX'] : k === 'mvol' ? ['', '', 'موسيقى'] : ['', '', '']);
     panel.innerHTML = `<div class="ed-ph"><b>${ph[2]}</b><button data-pclose aria-label="إغلاق">${ic('x')}</button></div>` + h; panel.dataset.v = k; panel.hidden = false; layout(); if(k === 'tr' || k === 'pix') xThumbs();
     panel.querySelectorAll('canvas[data-bgth]').forEach(cv2 => BGS.find(x => x[0] === cv2.dataset.bgth)[2](cv2.getContext('2d'), cv2.width, cv2.height));
-    if(same){ panel.scrollTop = sc[0][1]; const all = panel.querySelectorAll('*'); sc.slice(1).forEach(([key, t, l]) => { const i = +key.split('|')[1], el = all[i]; if(el && el.className + '|' + i + '|' + el.childElementCount === key){ el.scrollTop = t; el.scrollLeft = l; } }); } if(k === 'lut') lutThumbs(); if(k === 'motion'){ gfxThumbs(); wheelsView(); } }
+    if(same){ panel.scrollTop = sc[0][1]; const all = panel.querySelectorAll('*'); sc.slice(1).forEach(([key, t, l]) => { const i = +key.split('|')[1], el = all[i]; if(el && el.className + '|' + i + '|' + el.childElementCount === key){ el.scrollTop = t; el.scrollLeft = l; } }); } if(k === 'lut') lutThumbs(); if(k === 'motion'){ gfxThumbs(); wheelsView(); } if(k === 'caps' || k === 'capst') capThumbs(); }
 
   // معاينة كل قالب موشن: يترسم فوق اللقطة الحالية بنص مدته، عشان تشوفه قبل لا تختاره
   let gJob = 0, gIO = null, lastGt = '', lastGid = null; const gCache = new Map(); const HIDE_T = new Set(HIDE_TYPES);
@@ -905,11 +909,20 @@ export function createEditor(root, opts){
     if(!S.some(x => x[0] === edTab)) edTab = S[0][0];
     return `<div class="ed-form"><div class="ed-chips ed-tabs">${S.map(x => `<button data-et="${x[0]}" class="${x[0] === edTab ? 'on' : ''}">${x[1]}</button>`).join('')}<button data-zrst class="rst">رجّع الأصلي</button></div>${S.map(x => `<div class="ed-sec" data-sec="${x[0]}"${x[0] === edTab ? '' : ' hidden'}>${x[2]}</div>`).join('')}
       <p class="ed-note">اسحب العنصر على الصورة عشان تغيّر مكانه، وبإصبعين تكبره وتلفه.${(d.fields || []).some(f => f[0] === 'labels') ? ' <span>ونقاط الشرح تنسحب بروحها.</span>' : ''}</p></div>`; }
-  function capStyleForm(){ const S = P.cap; return `<div class="ed-sub">ستايل الكابشن</div><div class="ed-chips">${CAPS.map(([n, l]) => `<button data-cs="${n}" class="${S.style === n ? 'on' : ''}">${l}</button>`).join('')}</div>
+  let capCat = '';
+  function capStyleForm(){ const S = P.cap; if(!capCat) capCat = (CAPBY[S.style] || CAPS100[0]).cat;
+    return `<div class="ed-sub">ستايل الكابشن · ${CAPS100.length}</div><div class="ed-chips sm">${CAPCATS.map(([c, ar]) => `<button data-ccat="${c}" class="${c === capCat ? 'on' : ''}">${ar}</button>`).join('')}</div>
+      <div class="cap-grid">${CAPS100.filter(o => o.cat === capCat).map(o => `<button data-cs="${o.id}" class="${S.style === o.id ? 'on' : ''}"><canvas data-cth="${o.id}" width="240" height="150"></canvas><span>${o.ar}</span></button>`).join('')}</div>
       <div class="ed-row"><label>الخط</label><select data-cf="font">${FONTS.map(f => `<option ${f === S.font ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
       <div class="ed-row"><label>الحجم</label><input type="range" data-cf="size" min="40" max="140" value="${S.size}"><output>${S.size}</output></div>
       <div class="ed-row"><label>لون النص</label><input type="color" data-cf="color" value="${S.color}"></div><div class="ed-row"><label>لون التمييز</label><input type="color" data-cf="accent" value="${S.accent}"></div>
       <p class="ed-note">اسحب الكابشن على الصورة لفوق أو تحت.</p>`; }
+  // معاينة كل ستايل بجملة تجريبية (تنرسم بعد ما يتحمل خطها)
+  let capThJob = 0; async function capThumbs(){ const job = ++capThJob, els = [...panel.querySelectorAll('canvas[data-cth]')];
+    for(const cv of els){ if(job !== capThJob) return; const o = CAPBY[cv.dataset.cth], pr = presetCap(o.id), S = {...P.cap, ...pr, size:64, y:.5}; if(P.cap.style === o.id) Object.assign(S, {font:P.cap.font, color:P.cap.color, accent:P.cap.accent});
+      try{ await document.fonts.load(G.H.F(S.font, 40)); }catch(e){} if(job !== capThJob) return; loadFont(S.font);
+      const x = cv.getContext('2d'); x.clearRect(0, 0, 240, 150); const bg = x.createLinearGradient(0, 0, 240, 150); bg.addColorStop(0, '#3a4a4f'); bg.addColorStop(1, '#1b2326'); x.fillStyle = bg; x.fillRect(0, 0, 240, 150);
+      x.save(); x.translate(120, 75); x.scale(.42, .42); try{ drawCapX(x, {text:'هلا والله يا جماعة', dur:2}, (o.p.m === 'type' || o.p.m === 'reveal') ? 1.45 : .78, S); }catch(e){} x.restore(); await new Promise(r => setTimeout(r, 0)); } }
   let thJob = 0; async function lutThumbs(){ const job = ++thJob, c = P.clips[ci], s = c && SRC[c.s]; if(!s) return; const el = s.el; if(s.kind === 'vid' && el.readyState < 2) return; const W = pad() ? 96 : 64, H = pad() ? 120 : 80, b = document.createElement('canvas'); b.width = W; b.height = H; const g = b.getContext('2d', {willReadFrequently:true});
     const va = s.w / s.h, r = W / H; let sw = s.w, sh2 = s.h; if(va > r) sw = sh2 * r; else sh2 = sw / r; g.drawImage(el, (s.w - sw) / 2, (s.h - sh2) / 2, sw, sh2, 0, 0, W, H); const src = g.getImageData(0, 0, W, H);
     for(const cvs of panel.querySelectorAll('canvas[data-th]')){ if(job !== thJob) return; const k = cvs.dataset.th, d = new ImageData(new Uint8ClampedArray(src.data), W, H); if(k !== 'none'){ if(LOOKS[k]) gradePx(d.data, W, H, k, 1, null); else { const tb = lutTable(k); if(tb) applyTable(d.data, tb[1], tb[0]); } } if(cvs.width !== W){ cvs.width = W; cvs.height = H; } cvs.getContext('2d').putImageData(d, 0, 0); await new Promise(r2 => setTimeout(r2, 0)); } }
@@ -981,10 +994,11 @@ export function createEditor(root, opts){
       commit(); renderTL(); tool(); if(P.mode === 'video'){ seek(g.at); play(); setTimeout(() => playing && t > g.at + Math.min(g.dur, 2.2) && pause(), 2300); } lastGt = d.gt; lastGid = g.id; return view(cur); }
     if('here' in d){ const g = selItem(); g.at = Math.min(t, Math.max(0, total() - .1)); commit(); renderTL(); return view('time'); }
     if(d.capai !== undefined){ asrLang = ($('#asrLang') || {}).value || asrLang; asrScope = ($('#asrScope') || {}).value || asrScope; capPerV = +(($('#capPer') || {}).value || 3); pause(); capAuto(capPerV); return; }
-    if(d.capstop !== undefined){ asrEnd(); asrSay('انلغى'); return; }
+    if(d.capstop !== undefined){ asrEnd(); say('انلغى'); return; }
     if(d.capman !== undefined){ capMan = true; return view('caps'); }
     if(d.capgo){ const txt = $('#capTxt').value.trim(); if(!txt){ say('اكتب الكلام أول'); return; } const n = makeCaps(txt, +$('#capPer').value, d.capgo === 'here' ? t : 0, total()); loadFont(P.cap.font); commit(); renderTL(); say(`سويت ${n} كابشن`); seek(d.capgo === 'here' ? t : 0); dirtyF = true; return; }
-    if(d.cs){ P.cap.style = P.cap.style === d.cs ? 'bold' : d.cs; commit(); dirtyF = true; return view(cur); }
+    if(d.ccat){ capCat = d.ccat; return view(cur); }
+    if(d.cs){ if(P.cap.style === d.cs) P.cap.style = 'bold'; else Object.assign(P.cap, presetCap(d.cs)); loadFont(P.cap.font); commit(); dirtyF = true; return view(cur); }
     if(d.sfc){ stopPrev(); sfxCat = d.sfc; return view(cur); }
     if(d.sf){ const s = sel && sel.k === 'sfx' ? sfxOf(sel.id) : null;
       if(s && s.name === d.sf){ stopPrev(); P.sfx = P.sfx.filter(x => x.id !== s.id); sel = null; commit(); renderTL(); tool(); say('انشال الصوت'); return view('sfx'); }

@@ -671,3 +671,25 @@ input[type=range]::-moz-range-track{height:4px;background:var(--c3)}
 .ed-bigai span{display:flex;flex-direction:column;gap:3px}
 .ed-bigai b{font-size:15px;font-weight:600}.ed-bigai small{font-size:11.5px;opacity:.85}
 .ed-bigai:disabled{opacity:.5}
+/* v48: عداد الكابشن التلقائي */
+.asr-box{margin:2px 0 10px;padding:12px 14px;border-radius:var(--r-m,18px);background:rgba(233,147,32,.1);border:1px solid rgba(233,147,32,.35)}
+.asr-top{display:flex;align-items:center;gap:10px;font-size:13px}
+.asr-top b{flex:1;font-weight:600}
+.asr-top [data-pc]{font:700 15px/1 Rubik,system-ui,sans-serif;color:var(--c6,#E99320);direction:ltr}
+.asr-bar{height:8px;margin:10px 0 8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+.asr-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#E99320,#BD3F16);transition:width .25s linear;position:relative;overflow:hidden}
+.asr-bar i::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);animation:asrSh 1.2s linear infinite}
+@keyframes asrSh{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.asr-bot{display:flex;justify-content:space-between;font:500 12px Rubik,system-ui,sans-serif;color:rgba(238,243,242,.65);direction:ltr}
+.sp{flex:none;width:16px;height:16px;border-radius:50%;border:2.5px solid rgba(233,147,32,.25);border-top-color:#E99320;animation:asrSp .8s linear infinite}
+@keyframes asrSp{to{transform:rotate(360deg)}}
+.asr-pill{position:absolute;top:calc(58px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:8px;padding:7px 13px;border-radius:99px;background:rgba(0,0,0,.78);border:1px solid rgba(233,147,32,.5);font:600 12.5px Rubik,system-ui,sans-serif;color:#fff;pointer-events:none;white-space:nowrap;
+  background-image:linear-gradient(90deg,rgba(233,147,32,.35) var(--p,0%),transparent var(--p,0%))}
+.asr-pill em{font-style:normal;color:rgba(255,255,255,.7);direction:ltr}
+.asr-pill[hidden]{display:none}
+/* v48: شبكة ستايلات الكابشن */
+.cap-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:6px 0 12px}
+.cap-grid button{display:flex;flex-direction:column;gap:5px;padding:5px;border:1.5px solid transparent;border-radius:14px;background:rgba(255,255,255,.04);color:rgba(238,243,242,.8);font:500 11.5px var(--f);cursor:pointer}
+.cap-grid canvas{width:100%;aspect-ratio:240/150;border-radius:10px;display:block}
+.cap-grid button.on{border-color:var(--on,#E99320);color:var(--on,#E99320);background:rgba(233,147,32,.1)}
+@media (min-width:700px) and (min-height:600px){.cap-grid{grid-template-columns:repeat(3,1fr)}}

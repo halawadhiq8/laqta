@@ -4,7 +4,7 @@
 import {LOOKS, GROUPS, NOTES, lut as lookLut, process as gradePx} from './looks.js';
 import {BGS} from './bgs.js';
 import * as GAR from './garage.js';
-import {createPX, createLab, PXS, PXI, PALS, DIRS, SHAPES, NODIR, pxNew, GT, loadGT} from './pixel.js?v=43';
+import {createPX, createLab, PXS, PXI, PALS, DIRS, SHAPES, NODIR, pxNew, GT, loadGT} from './pixel.js?v=44';
 const G = window.MontajiGFX;
 // بدون إيموجي نهائياً: أي نص ينرسم بالكانفس (موشن، كابشن، نصوص المستخدم) ينشال منه الإيموجي
 const EMO = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u20E3\u200D]/gu;
@@ -452,7 +452,7 @@ export function createEditor(root, opts){
   addEventListener('error', e => lqErr('js', e.error || e.message)); addEventListener('unhandledrejection', e => lqErr('promise', e.reason));
   function dbg(){ const el = root.querySelector('.ed-dbg'); if(!dbgOn){ if(el) el.hidden = true; return; } const n = performance.now(); if(n - dbgLast < 200) return; dbgLast = n;
     const c = P.clips[ci], s = c && SRC[c.s], v = s && s.kind === 'vid' ? s.el : null;
-    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v43${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
+    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v44${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
   let raf = 0; function loop(now){ raf = requestAnimationFrame(loop); dbgFr++; if(root.hidden && !exporting) return; try{ step(now); }catch(e){ lqErr('step', e); } try{ if(playing || dirtyF || anim()){ dirtyF = false; render(); } }catch(e){ lqErr('render', e); } try{ if(playing) syncUI(); }catch(e){ lqErr('ui', e); } dbg(); }
   raf = requestAnimationFrame(loop);
 
@@ -480,6 +480,43 @@ export function createEditor(root, opts){
   function makeCaps(txt, per, from, to){ const ws = txt.split(/\s+/).filter(Boolean); if(!ws.length) return 0; const groups = []; for(let i = 0; i < ws.length; i += per) groups.push(ws.slice(i, i + per).join(' '));
     const wt = groups.map(s => s.length + 4), sum = wt.reduce((a, b) => a + b, 0); let a = from; P.items = P.items.filter(x => !(x.kind === 'cap' && x.at >= from - .01 && x.at < to));
     groups.forEach((s, i) => { const d = (to - from) * wt[i] / sum; P.items.push({id:uid(), kind:'cap', text:s, at:a, dur:d}); a += d; }); return groups.length; }
+
+  // ---------- كابشن تلقائي من صوت الفيديو (Whisper على الجهاز) ----------
+  let asrW = null, asrBusy = false, asrLang = 'arabic';
+  function capAudio(){ const R = 16000, T = total(), out = new Float32Array(Math.max(1, Math.ceil(T * R))), st = starts(); let any = false;
+    P.clips.forEach((c, i) => { const so = SRC[c.s], b = so && so.buf; if(!b) return; any = true; const sr = b.sampleRate, nc = b.numberOfChannels, ch = []; for(let k = 0; k < nc; k++) ch.push(b.getChannelData(k));
+      const a = Math.floor(st[i] * R), e = Math.min(out.length, Math.floor((st[i] + dur(c)) * R));
+      for(let j = a; j < e; j++){ const x = (c.in + (j / R - st[i]) * c.sp) * sr, x0 = Math.floor(x), f = x - x0; if(x0 < 0) continue; if(x0 + 1 >= b.length) break; let v = 0; for(let k = 0; k < nc; k++) v += ch[k][x0] * (1 - f) + ch[k][x0 + 1] * f; out[j] = Number.isFinite(v) ? v / nc : 0; } });
+    return any ? out : null; }
+  // يلقى المقاطع اللي فيها صوت (يشيل السكوت) ويقسمها لقطع أقصاها 28 ثانية
+  function speechSegs(x){ const R = 16000, F = 320, n = Math.floor(x.length / F), e = new Float32Array(n); for(let i = 0; i < n; i++){ let q = 0; for(let j = i * F; j < (i + 1) * F; j++) q += x[j] * x[j]; e[i] = Math.sqrt(q / F); }
+    const so = Array.from(e).sort((a, b) => a - b), floor = so[Math.floor(n * .2)] || 0, th = Math.max(.006, floor * 2.5), on = []; for(let i = 0; i < n; i++) if(e[i] > th) on.push(i);
+    const rg = []; for(const i of on){ const L = rg[rg.length - 1]; if(L && i - L[1] <= 50) L[1] = i; else rg.push([i, i]); }
+    const out = []; for(let [a, b] of rg){ if(b - a < 10) continue; a = Math.max(0, a - 15); b = Math.min(n, b + 20); for(let s0 = a; s0 < b; s0 += 1400){ const s1 = Math.min(b, s0 + 1400); out.push({a:s0 * F / R, audio:x.slice(s0 * F, s1 * F)}); } }
+    return out; }
+  function asrSay(m){ const el = $('#asrSt'); if(el){ el.textContent = m; el.hidden = !m; } if(m) say(m); }
+  function capsFromWords(ws, per){ ws = ws.filter(w => /[\p{L}\p{N}]/u.test(w.text) && w.timestamp && w.timestamp[0] != null);
+    // Whisper أحياناً يهلوس بالمقاطع اللي ما فيها كلام: نشيل الكلمة اللي تتكرر ورا بعض وايد
+    ws = ws.filter((w, i) => { const k = x => x && x.text.trim(); let n = 0; for(let j = Math.max(0, i - 3); j <= Math.min(ws.length - 1, i + 3); j++) if(k(ws[j]) === k(w)) n++; return n < 3; }); if(!ws.length) return 0; const T = total(), groups = []; let cur = [];
+    ws.forEach((w, i) => { const gap = cur.length ? w.timestamp[0] - cur[cur.length - 1].timestamp[1] : 0; if(cur.length && (cur.length >= per || gap > .7 || /[.!?؟،,]$/.test(cur[cur.length - 1].text.trim()))) { groups.push(cur); cur = []; } cur.push(w); });
+    if(cur.length) groups.push(cur);
+    P.items = P.items.filter(x => x.kind !== 'cap');
+    groups.forEach((g, i) => { const a = Math.max(0, g[0].timestamp[0]), nx = groups[i + 1] ? groups[i + 1][0].timestamp[0] : T; let e = (g[g.length - 1].timestamp[1] ?? a + .6) + .25; e = Math.min(Math.max(e, a + .5), nx, T); if(e - a < .15) return;
+      P.items.push({id:uid(), kind:'cap', text:g.map(w => w.text.trim()).join(' ').replace(/[.،,]+$/, ''), at:a, dur:e - a}); });
+    return groups.length; }
+  function capAuto(per){ if(asrBusy) return; if(!P.clips.length){ say('أضف فيديو أول'); return; } const audio = capAudio(); if(!audio){ say('الفيديو ما فيه صوت أقدر أسمعه'); return; }
+    asrBusy = true; asrSay('يجهز الذكاء الاصطناعي…'); if(!asrW) asrW = new Worker(new URL('./asr-worker.js?v=44b', import.meta.url), {type:'module'});
+    const dl = {};
+    asrW.onmessage = ({data:m}) => {
+      if(m.t === 'dl'){ dl[m.file] = [m.loaded, m.total]; let a = 0, b = 0; for(const k in dl){ a += dl[k][0]; b += dl[k][1]; } asrSay(`يحمّل الذكاء الاصطناعي ${Math.round(a / Math.max(b, 1) * 100)}% (أول مرة بس)`); }
+      else if(m.t === 'st' && m.s === 'run') asrSay('يسمع الفيديو ويكتب الكلام…');
+      else if(m.t === 'seg' && m.n > 1) asrSay(`يسمع الفيديو ويكتب الكلام… ${m.i + 1}/${m.n}`);
+      else if(m.t === 'done'){ asrBusy = false; const words = m.words ? m.chunks : m.chunks.flatMap(c => { const ws = c.text.trim().split(/\s+/), [a, b] = c.timestamp, d = ((b ?? total()) - a) / ws.length; return ws.map((w, i) => ({text:w, timestamp:[a + i * d, a + (i + 1) * d]})); });
+        const n = capsFromWords(words, per); if(!n){ asrSay('ما سمعت كلام واضح بالفيديو'); return; } loadFont(P.cap.font); commit(); renderTL(); asrSay(''); say(`سويت ${n} كابشن`); seek(0); view('capst'); }
+      else if(m.t === 'err'){ asrBusy = false; asrSay('ما قدرت أسمع الفيديو. تأكد من النت أول مرة وجرب مرة ثانية'); console.warn('asr', m.e); } };
+    asrW.onerror = e => { asrBusy = false; asrSay('ما قدرت أشغّل الذكاء الاصطناعي على هذا الجهاز'); console.warn('asr', e.message); };
+    const segs = speechSegs(audio); if(!segs.length){ asrBusy = false; asrSay('ما سمعت كلام واضح بالفيديو'); return; }
+    asrW.postMessage({t:'go', segs, lang:asrLang, words:true}, segs.map(g => g.audio.buffer)); }
 
   // ---------- الشكل ----------
   const PADQ = matchMedia('(min-width:700px) and (min-height:600px)'), pad = () => PADQ.matches; // الآيباد: مقاطع ومسارات أكبر
@@ -719,7 +756,10 @@ export function createEditor(root, opts){
       // الخط الأبيض بمكان ما يبان فيه التصميم؟ نوديه لوقت يكون فيه واضح عشان تشوف تعديلك
       const v = g.at + Math.min(g.dur * .55, 1.5); if(!playing && P.mode !== 'photo' && (panel.dataset.v !== 'edit' || panel.hidden || t < g.at + .3) && (t < v || t > g.at + g.dur - .4)) seek(Math.min(v, total())); }
     else if(k === 'time'){ const g = selItem(); if(!g) return view(''); h = `<div class="ed-row"><label>يبدأ</label>${slider(Math.round(g.at * 10), 0, Math.round(total() * 10), fmt(g.at), 'at')}</div><div class="ed-row"><label>المدة</label>${slider(Math.round(g.dur * 10), 3, Math.max(30, Math.round(total() * 10)), g.dur.toFixed(1) + ' ث', 'dur')}</div><div class="ed-chips"><button data-here>يبدأ عند الخط الأبيض</button></div>`; }
-    else if(k === 'caps') h = `<div class="ed-scope">اكتب الكلام اللي ينقال بالفيديو، وأنا أقسمه وأوزعه على الوقت. بعدها تقدر تعدل كل جملة ووقتها من الشريط.</div><textarea class="ed-ta" id="capTxt" rows="4" placeholder="مثال: هلا والله، اليوم بوريكم أحلى مكان كشتة…">${esc(capDraft)}</textarea>
+    else if(k === 'caps') h = `<div class="ed-sub">تلقائي من صوت الفيديو</div><div class="ed-scope">أسمع صوت الفيديو وأكتب الكابشن بوقته بالضبط. كل شي يصير على جهازك، وأول مرة بس يحمّل الذكاء الاصطناعي (حوالي 250 ميقا).</div>
+        <div class="ed-row"><label>لغة الكلام</label><select id="asrLang">${[['arabic', 'العربية'], ['english', 'English'], ['auto', 'تلقائي']].map(([v, l]) => `<option value="${v}" ${v === asrLang ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="ed-chips"><button data-capai class="pri">${ic('cc')}<span>اكتب الكابشن من الصوت</span></button></div><div class="ed-scope" id="asrSt" ${asrBusy ? '' : 'hidden'}></div>
+        <div class="ed-sub">أو اكتبه بنفسك</div><div class="ed-scope">اكتب الكلام اللي ينقال بالفيديو، وأنا أقسمه وأوزعه على الوقت. بعدها تقدر تعدل كل جملة ووقتها من الشريط.</div><textarea class="ed-ta" id="capTxt" rows="4" placeholder="مثال: هلا والله، اليوم بوريكم أحلى مكان كشتة…">${esc(capDraft)}</textarea>
         <div class="ed-row"><label>كلمات بكل جملة</label><select id="capPer">${[1, 2, 3, 4, 5, 6].map(n => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
         <div class="ed-chips"><button data-capgo="all" class="pri">وزّع على الفيديو كامل</button><button data-capgo="here">من الخط الأبيض لين النهاية</button></div>` + capStyleForm();
     else if(k === 'capst') h = capStyleForm();
@@ -930,6 +970,7 @@ export function createEditor(root, opts){
       { const q = G.TYPES[d.gt].px; if(q && P.mode !== 'photo'){ g.pi = pxNew(q); g.po = pxNew(q); } } P.items.push(g); sel = {k:'item', id:g.id}; const pf = (G.TYPES[d.gt].fields || []).find(f => f[2] === 'FONT'); loadFont(g.p.font || (pf && g.p[pf[0]]) || 'Tajawal'); ['Tajawal', 'Rubik', 'Changa', 'Handjet'].forEach(loadFont);
       commit(); renderTL(); tool(); if(P.mode === 'video'){ seek(g.at); play(); setTimeout(() => playing && t > g.at + Math.min(g.dur, 2.2) && pause(), 2300); } lastGt = d.gt; lastGid = g.id; return view(cur); }
     if('here' in d){ const g = selItem(); g.at = Math.min(t, Math.max(0, total() - .1)); commit(); renderTL(); return view('time'); }
+    if(d.capai !== undefined){ asrLang = ($('#asrLang') || {}).value || asrLang; capAuto(+(($('#capPer') || {}).value || 3)); return; }
     if(d.capgo){ const txt = $('#capTxt').value.trim(); if(!txt){ say('اكتب الكلام أول'); return; } const n = makeCaps(txt, +$('#capPer').value, d.capgo === 'here' ? t : 0, total()); loadFont(P.cap.font); commit(); renderTL(); say(`سويت ${n} كابشن`); seek(d.capgo === 'here' ? t : 0); dirtyF = true; return; }
     if(d.cs){ P.cap.style = P.cap.style === d.cs ? 'bold' : d.cs; commit(); dirtyF = true; return view(cur); }
     if(d.sfc){ stopPrev(); sfxCat = d.sfc; return view(cur); }

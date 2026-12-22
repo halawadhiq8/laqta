@@ -4,8 +4,9 @@
 import {LOOKS, GROUPS, NOTES, lut as lookLut, process as gradePx} from './looks.js';
 import {BGS} from './bgs.js';
 import * as GAR from './garage.js';
-import {CS as CAPS100, CATS as CAPCATS, BY as CAPBY, drawCapX, presetCap} from './capstyles.js?v=48';
-import {createPX, createLab, PXS, PXI, PALS, DIRS, SHAPES, NODIR, pxNew, GT, loadGT} from './pixel.js?v=48';
+import {CS as CAPS100, CATS as CAPCATS, BY as CAPBY, drawCapX, presetCap} from './capstyles.js?v=49';
+import * as ST from './store.js?v=49';
+import {createPX, createLab, PXS, PXI, PALS, DIRS, SHAPES, NODIR, pxNew, GT, loadGT} from './pixel.js?v=49';
 const G = window.MontajiGFX;
 // بدون إيموجي نهائياً: أي نص ينرسم بالكانفس (موشن، كابشن، نصوص المستخدم) ينشال منه الإيموجي
 const EMO = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u20E3\u200D]/gu;
@@ -266,18 +267,18 @@ export function createEditor(root, opts){
   // ---------- تراجع ----------
   const hist = []; let last = '';
   const snap = () => JSON.stringify({clips:P.clips, items:P.items, sfx:P.sfx, ratio:P.ratio, fit:P.fit, cap:P.cap, mv:P.music && {vol:P.music.vol, at:P.music.at}});
-  function commit(){ const s = snap(); if(s === last) return; if(last) hist.push(last); if(hist.length > 80) hist.shift(); last = s; $('[data-a="undo"]').disabled = !hist.length; }
+  function commit(){ const s = snap(); if(s === last) return; if(last) hist.push(last); if(hist.length > 80) hist.shift(); last = s; $('[data-a="undo"]').disabled = !hist.length; saveSoon(); }
   function undo(){ if(!hist.length) return; pause(); last = hist.pop(); const o = JSON.parse(last); Object.assign(P, {clips:o.clips, items:o.items, sfx:o.sfx, ratio:o.ratio, fit:o.fit, cap:o.cap}); if(P.music && o.mv) Object.assign(P.music, o.mv);
-    const keep = sel && sel.k === 'item' && P.items.some(x => x.id === sel.id); if(!keep) sel = null; $('[data-a="undo"]').disabled = !hist.length; t = Math.min(t, total()); layout(); renderTL(); seek(t); tool(); if(!panel.hidden && cur) view(!keep && ['edit', 'time', 'carp', 'capedit', 'capst', 'svol', 'mvol'].includes(cur) ? '' : cur); }
+    const keep = sel && sel.k === 'item' && P.items.some(x => x.id === sel.id); if(!keep) sel = null; $('[data-a="undo"]').disabled = !hist.length; saveSoon(); t = Math.min(t, total()); layout(); renderTL(); seek(t); tool(); if(!panel.hidden && cur) view(!keep && ['edit', 'time', 'carp', 'capedit', 'capst', 'svol', 'mvol'].includes(cur) ? '' : cur); }
   let cT = 0; const cTm = () => { clearTimeout(cT); cT = setTimeout(commit, 400); };
 
   // ---------- استيراد ----------
   const isImg = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|gif|avif)$/i.test(f.name);
   const isVid = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
-  function loadSrc(file){ return new Promise(res => { const id = 's' + (++sid), url = URL.createObjectURL(file);
-    if(isImg(file)){ const im = new Image(); im.onload = () => { SRC[id] = {id, kind:'img', url, el:im, dur:30, w:im.naturalWidth, h:im.naturalHeight, th:[], name:file.name}; thumbImg(SRC[id]); res(SRC[id]); }; im.onerror = () => { URL.revokeObjectURL(url); res(null); }; im.src = url; return; }
+  function loadSrc(file, fid, mid){ return new Promise(res => { const id = fid || 's' + (++sid), url = URL.createObjectURL(file); const keep = so => { if(!so) return so; if(mid) so.mid = mid; else so.midP = ST.putMedia(file).then(m => { so.mid = m; return m; }).catch(e => { lqErr('save media', e); return null; }); return so; };
+    if(isImg(file)){ const im = new Image(); im.onload = () => { SRC[id] = {id, kind:'img', url, el:im, dur:30, w:im.naturalWidth, h:im.naturalHeight, th:[], name:file.name}; thumbImg(SRC[id]); res(keep(SRC[id])); }; im.onerror = () => { URL.revokeObjectURL(url); res(null); }; im.src = url; return; }
     const v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.muted = true; v.defaultMuted = true; if(!IOS) v.crossOrigin = 'anonymous'; v.src = url; v.className = 'ed-src'; under.append(v);
-    const done = ok => { if(!ok){ v.remove(); URL.revokeObjectURL(url); return res(null); } SRC[id] = {id, kind:'vid', url, el:v, dur:v.duration, w:v.videoWidth, h:v.videoHeight, th:[], name:file.name, nf:true}; const so = SRC[id]; v.addEventListener('seeked', () => { so.nf = true; dirtyF = true; }); v.addEventListener('loadeddata', () => { so.nf = true; dirtyF = true; }); vaDecode(so, file); warm(so); res(SRC[id]); };
+    const done = ok => { if(!ok){ v.remove(); URL.revokeObjectURL(url); return res(null); } keep(SRC[id] = {id, kind:'vid', url, el:v, dur:v.duration, w:v.videoWidth, h:v.videoHeight, th:[], name:file.name, nf:true}); const so = SRC[id]; v.addEventListener('seeked', () => { so.nf = true; dirtyF = true; }); v.addEventListener('loadeddata', () => { so.nf = true; dirtyF = true; }); vaDecode(so, file); warm(so); res(SRC[id]); };
     v.onloadedmetadata = () => { if(!isFinite(v.duration) || !v.videoWidth) return done(false); done(true); }; v.onerror = () => done(false); setTimeout(() => !SRC[id] && done(false), 20000); }); }
   function thumbImg(s){ const h = 112, w = Math.round(h * clamp(s.w / s.h, .5, 2)), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(s.el, 0, 0, w, h); s.th = [{t:0, c}]; }
   // الصور المصغرة للتايملاين: تنسوى بالخلفية وحدة وحدة بعد ما يرتاح التطبيق، وتوقف وقت التشغيل والتصدير عشان ما يعلق
@@ -308,7 +309,7 @@ export function createEditor(root, opts){
     CUBES.push({id, name, n:c.n, b:btoa(b)}); try{ localStorage.setItem('lq_cubes', JSON.stringify(CUBES)); }catch(er){ say('انضاف، بس ما انحفظ للمرة الجاية (المساحة)'); }
     setVal(c2 => { c2.lut = 'cube:' + id; c2.lk = 1; }); view('lut'); };
   $('#fMusic').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if(!f) return; audio(); say('لحظة… أجهز الموسيقى');
-    try{ const b = await actx.decodeAudioData(await f.arrayBuffer()); P.music = {name:f.name.replace(/\.[^.]+$/, ''), buf:b, vol:.6, at:0}; sel = {k:'music'}; commit(); renderTL(); tool(); view('mvol'); say(''); }
+    try{ const b = await actx.decodeAudioData(await f.arrayBuffer()); P.music = {name:f.name.replace(/\.[^.]+$/, ''), buf:b, vol:.6, at:0}; P.music.midP = ST.putMedia(f).then(m => { if(P.music) P.music.mid = m; return m; }).catch(er => { lqErr('save music', er); return null; }); sel = {k:'music'}; commit(); renderTL(); tool(); view('mvol'); say(''); }
     catch(er){ say('ما قدرت أقرا ملف الصوت'); } };
 
   // ---------- الصوت ----------
@@ -457,7 +458,7 @@ export function createEditor(root, opts){
   addEventListener('error', e => lqErr('js', e.error || e.message)); addEventListener('unhandledrejection', e => lqErr('promise', e.reason));
   function dbg(){ const el = root.querySelector('.ed-dbg'); if(!dbgOn){ if(el) el.hidden = true; return; } const n = performance.now(); if(n - dbgLast < 200) return; dbgLast = n;
     const c = P.clips[ci], s = c && SRC[c.s], v = s && s.kind === 'vid' ? s.el : null;
-    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v48${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
+    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v49${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
   let raf = 0; function loop(now){ raf = requestAnimationFrame(loop); dbgFr++; if(root.hidden && !exporting) return; try{ step(now); }catch(e){ lqErr('step', e); } try{ if(playing || dirtyF || anim()){ dirtyF = false; render(); } }catch(e){ lqErr('render', e); } try{ if(playing) syncUI(); }catch(e){ lqErr('ui', e); } dbg(); }
   raf = requestAnimationFrame(loop);
 
@@ -516,7 +517,7 @@ export function createEditor(root, opts){
       const audio = capAudio(only); if(!audio){ asrEnd(); say('الفيديو ما فيه صوت أقدر أسمعه'); return; }
       const segs = speechSegs(audio); if(!segs.length){ asrEnd(); say('ما سمعت كلام واضح بالفيديو'); return; }
       AP.segs = segs.map(g => g.audio.length / 16000); AP.tot = AP.segs.reduce((a, b) => a + b, 0) || 1; AP.stage = 'load';
-      if(!asrW) asrW = new Worker(new URL('./asr-worker.js?v=48', import.meta.url), {type:'module'});
+      if(!asrW) asrW = new Worker(new URL('./asr-worker.js?v=49', import.meta.url), {type:'module'});
       const dl = {};
       asrW.onmessage = ({data:m}) => {
         if(m.t === 'dl'){ dl[m.file] = [m.loaded, m.total]; let a = 0, b = 0; for(const k in dl){ a += dl[k][0]; b += dl[k][1]; } AP.stage = 'dl'; AP.hadDl = true; AP.dl = a / Math.max(b, 1); }
@@ -746,7 +747,7 @@ export function createEditor(root, opts){
   GAR.ready.then(() => { carsChanged(); if(cur === 'motion') view('motion'); });
   $('#fCar').onchange = async e => { const f = e.target.files[0], to = carFor; e.target.value = ''; if(!f || !to) return; say('جاري تجهيز الصورة…'); let r = null; try{ r = to.v ? await GAR.addView(to.id, to.v, f) : await GAR.addCar(f); }catch(er){ lqErr('car', er); }
     if(!r){ say('ما قدرت أفتح الصورة'); return; } if(!to.v && to.to && to.to !== 'now'){ const g = selItem(); if(g){ g.p[to.to] = r.id; commit(); } } else if(!to.v) garOpen = true; carsChanged(); view(cur); say(r.state === 'solid' ? 'الصورة فيها خلفية. اختار PNG بدون خلفية' : r.kept ? 'انضافت السيارة' : 'انضافت، بس ما انحفظت للمرة الجاية'); };
-  $('#fPic').onchange = e => { const f = e.target.files[0], g = selItem(), k = picFor; e.target.value = ''; if(!f || !g) return; const i = new Image(), id = 'pic:' + uid(); i.onload = () => { G.IMG[id] = i; g.p[k] = id; dirtyF = true; commit(); view(cur); }; i.onerror = () => say('ما قدرت أفتح الصورة'); i.src = URL.createObjectURL(f); };
+  $('#fPic').onchange = e => { const f = e.target.files[0], g = selItem(), k = picFor; e.target.value = ''; if(!f || !g) return; const i = new Image(), id = 'pic:' + uid(); PICS[id] = ST.putMedia(f).then(m => (PICS[id] = m)).catch(() => null); i.onload = () => { G.IMG[id] = i; g.p[k] = id; dirtyF = true; commit(); view(cur); }; i.onerror = () => say('ما قدرت أفتح الصورة'); i.src = URL.createObjectURL(f); };
   function view(k){ cur = k; root.classList.toggle('pnl', !!k && !['time', 'sfx', 'sfxpick', 'svol', 'mvol', 'caps'].includes(k)); tools.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === k)); if(!k){ panel.hidden = true; layout(); tlUser = false; syncUI(); return; }
     const c = target(); if(!c && k !== 'bg') return; let h = '';
     if(k === 'adj') h = scope() + colorPanel(c);
@@ -1058,10 +1059,37 @@ export function createEditor(root, opts){
     if(added && added.length) lastBg = {k, s:added[0].s}; view('bg'); }
   root.querySelector('.ed-empty').onclick = e => { const b = e.target.closest('[data-e]'); if(!b) return; if(b.dataset.e === 'add') $('#fMedia').click(); else{ sel = null; view('bg'); } };
 
+  // ---------- حفظ المشروع: كل تعديل ينحفظ على الجهاز بروحه ----------
+  let PID = null, PNAME = '', PCREATED = 0, svT = 0, restoring = false; const PICS = {};
+  const pname = () => { const d = new Date(); return d.toLocaleDateString('en-GB', {day:'numeric', month:'short'}) + ' · ' + d.toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}); };
+  function shot(){ const c = P.clips[0], s = c && SRC[c.s]; if(!s) return ''; const src = s.th && s.th[0] ? s.th[0].c : s.el, w = 270, h = 480, k = document.createElement('canvas'); k.width = w; k.height = h; const x = k.getContext('2d'); x.fillStyle = '#0d1414'; x.fillRect(0, 0, w, h);
+    const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height; if(!sw || !sh) return ''; const r = Math.max(w / sw, h / sh); try{ x.drawImage(src, (w - sw * r) / 2, (h - sh * r) / 2, sw * r, sh * r); return k.toDataURL('image/jpeg', .72); }catch(e){ return ''; } }
+  async function saveNow(){ if(!PID || restoring || !P.clips.length) return;
+    const srcs = Object.values(SRC); await Promise.all(srcs.map(x => x.midP)); await Promise.all(Object.values(PICS).filter(v => v && v.then)); if(P.music && P.music.midP) await P.music.midP;
+    const used = srcs.filter(x => x.mid).map(x => ({id:x.id, mid:x.mid, kind:x.kind, ov:!!x.ov, name:x.name})), pics = {}; Object.entries(PICS).forEach(([k, v]) => { if(typeof v === 'string') pics[k] = v; });
+    const mus = P.music && P.music.mid ? {mid:P.music.mid, name:P.music.name, vol:P.music.vol, at:P.music.at} : null, old = await ST.getProject(PID).catch(() => null);
+    await ST.saveProject({id:PID, name:old && old.name || PNAME, created:PCREATED, mode:P.mode, dur:total(), clips:P.clips.length, th:shot() || (old && old.th) || '', state:JSON.parse(snap()), srcs:used, pics, music:mus, media:[...new Set([...used.map(x => x.mid), ...Object.values(pics), ...(mus ? [mus.mid] : [])])]}); }
+  function saveSoon(){ if(restoring || !P.clips.length) return; if(!PID){ PID = 'p_' + ST.uid(); PCREATED = Date.now(); PNAME = pname(); ST.persist(); } clearTimeout(svT); svT = setTimeout(() => saveNow().catch(e => lqErr('save', e)), 600); }
+  function saveFlush(){ clearTimeout(svT); return saveNow().catch(e => lqErr('save', e)); }
+  document.addEventListener('visibilitychange', () => { if(document.hidden && PID) saveFlush(); });
+  addEventListener('pagehide', () => { if(PID) saveFlush(); });
+  async function openProject(id){ const r = await ST.getProject(id).catch(() => null); if(!r) return false; wipe(); restoring = true; P.mode = r.mode || 'video'; root.dataset.mode = P.mode; $('.ed-title').textContent = P.mode === 'photo' ? 'تعديل صورة' : 'مونتاج'; root.hidden = false; say('لحظة… أفتح المشروع');
+    let miss = 0;
+    try{
+      for(const m of r.srcs || []){ const f = await ST.getMedia(m.mid).catch(() => null); const so = f && await loadSrc(f, m.id, m.mid); if(!so){ miss++; continue; } if(m.ov) so.ov = true; thumbs(so); const n = parseInt(String(m.id).slice(1), 10); if(n > sid) sid = n; }
+      for(const [k, mid] of Object.entries(r.pics || {})){ const f = await ST.getMedia(mid).catch(() => null); if(!f) continue; await new Promise(ok => { const i = new Image(); i.onload = () => { G.IMG[k] = i; PICS[k] = mid; ok(); }; i.onerror = ok; i.src = URL.createObjectURL(f); }); }
+      const o = r.state || {}; Object.assign(P, {clips:(o.clips || []).filter(c => SRC[c.s]), items:(o.items || []).filter(g => g.type !== 'px_media' || SRC[g.p.src]), sfx:o.sfx || [], ratio:o.ratio || 'orig', fit:o.fit || 'cover'}); if(o.cap) P.cap = o.cap;
+      if(r.music){ const f = await ST.getMedia(r.music.mid).catch(() => null); if(f){ audio(); try{ const b = await actx.decodeAudioData(await f.arrayBuffer()); P.music = {name:r.music.name, buf:b, vol:r.music.vol, at:r.music.at, mid:r.music.mid}; }catch(e){ miss++; } } else miss++; }
+    }catch(e){ lqErr('open project', e); }
+    PID = r.id; PNAME = r.name; PCREATED = r.created; last = snap(); hist.length = 0; $('[data-a="undo"]').disabled = true; restoring = false;
+    if(!P.clips.length){ say('ما لقيت ملفات المشروع على الجهاز'); return true; }
+    layout(); tool(); renderTL(); seek(0); loadFont(P.cap.font || 'Tajawal'); [...new Set(P.items.map(g => g.p && (g.p.font || g.p.__font)).filter(Boolean))].forEach(f => { try{ loadFont(f); }catch(e){} }); dirtyF = true;
+    say(miss ? 'انفتح المشروع، بس ' + miss + ' ملف ما لقيته' : ''); return true; }
+
   // ---------- فتح وإغلاق ----------
   function wipe(){ pause(); show(null); Object.values(SRC).forEach(s => { if(s.kind === 'vid'){ s.el.removeAttribute('src'); s.el.load(); s.el.remove(); if(s.gh){ s.gh.el.removeAttribute('src'); s.gh.el.load(); s.gh.el.remove(); } } URL.revokeObjectURL(s.url); delete SRC[s.id]; });
-    Object.assign(P, {clips:[], items:[], sfx:[], ratio:'orig', fit:'cover', music:null}); sel = null; t = 0; hist.length = 0; last = ''; $('[data-a="undo"]').disabled = true; panel.hidden = true; cur = ''; noTex(); }
+    Object.assign(P, {clips:[], items:[], sfx:[], ratio:'orig', fit:'cover', music:null}); sel = null; t = 0; hist.length = 0; last = ''; $('[data-a="undo"]').disabled = true; panel.hidden = true; cur = ''; noTex(); PID = null; PNAME = ''; Object.keys(PICS).forEach(k => delete PICS[k]); }
   async function open(mode, files){ wipe(); P.mode = mode; root.dataset.mode = mode; $('.ed-title').textContent = mode === 'photo' ? 'تعديل صورة' : 'مونتاج'; root.hidden = false;
     if(files && files.length){ const ok = await addFiles(files); if(ok === false || !P.clips.length){ root.hidden = true; return false; } } layout(); tool(); renderTL(); loadFont('Tajawal'); return true; }
-  return {open, close(){ pause(); root.hidden = true; }, hasWork:() => P.clips.length > 0};
+  return {open, openProject, async close(){ pause(); if(PID) await saveFlush(); root.hidden = true; }, hasWork:() => P.clips.length > 0, pid:() => PID};
 }

@@ -4,9 +4,9 @@
 import {LOOKS, GROUPS, NOTES, lut as lookLut, process as gradePx} from './looks.js';
 import {BGS} from './bgs.js';
 import * as GAR from './garage.js';
-import {CS as CAPS100, CATS as CAPCATS, BY as CAPBY, drawCapX, presetCap} from './capstyles.js?v=56';
-import * as ST from './store.js?v=56';
-import {createPX, createLab, PXS, PXI, PALS, DIRS, SHAPES, NODIR, pxNew, GT, loadGT} from './pixel.js?v=56';
+import {CS as CAPS100, CATS as CAPCATS, BY as CAPBY, drawCapX, presetCap} from './capstyles.js?v=57';
+import * as ST from './store.js?v=57';
+import {createPX, createLab, PXS, PXI, PALS, DIRS, SHAPES, NODIR, pxNew, GT, loadGT} from './pixel.js?v=57';
 const G = window.MontajiGFX;
 // بدون إيموجي نهائياً: أي نص ينرسم بالكانفس (موشن، كابشن، نصوص المستخدم) ينشال منه الإيموجي
 const EMO = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u20E3\u200D]/gu;
@@ -46,6 +46,7 @@ const I = {
   find:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
   play:'<path d="M7 4v16l13 -8z"/>', pause:'<path d="M6 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"/><path d="M14 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"/>',
   cut:'<path d="M6 7m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M6 17m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M8.6 8.6l10.4 10.4"/><path d="M8.6 15.4l10.4 -10.4"/>',
+  mute:'<path d="M15 8a5 5 0 0 1 1.912 4.934m-1.377 2.602a5 5 0 0 1 -.535 .464"/><path d="M17.7 5a9 9 0 0 1 2.362 11.086m-1.676 2.299a9 9 0 0 1 -.686 .615"/><path d="M9.069 5.054l.431 -.554a.8 .8 0 0 1 1.5 .5v2m0 4v8a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l1.294 -1.664"/><path d="M3 3l18 18"/>',
   vol:'<path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/>',
   crop:'<path d="M8 5v10a1 1 0 0 0 1 1h10"/><path d="M5 8h10a1 1 0 0 1 1 1v10"/>',
   speed:'<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M13.41 10.59l2.59 -2.59"/><path d="M7 12a5 5 0 0 1 5 -5"/>',
@@ -342,7 +343,7 @@ export function createEditor(root, opts){
   async function preview(name){ stopPrev(); const s = await blip(name, .8); if(s){ prevSrc = s; s.onended = () => { if(prevSrc === s) prevSrc = null; }; } }
   // كل المؤثرات اللي لازم تشتغل: اللي حطها المستخدم + صوت الموشن + صوت الانتقالات
   function cues(){ const out = P.sfx.map(x => ({t:Math.max(0, x.at - (SY[x.name] || 0)), n:x.name, v:x.vol}));
-    P.items.forEach(g => { if(g.kind === 'cap') return; const n = g.sfx; if(n && SY[n] !== undefined) out.push({t:Math.max(0, g.at - (SY[n] || 0)), n, v:g.sfxVol ?? .6}); });
+    P.items.forEach(g => { if(g.kind === 'cap' || g.mute) return; const n = g.sfx; if(n && SY[n] !== undefined) out.push({t:Math.max(0, g.at - (SY[n] || 0)), n, v:g.sfxVol ?? .6}); });
         return out; }
   let music = null;
   function musicStart(){ musicStop(); const m = P.music; if(!m || !actx) return; const off = t - m.at; if(off >= m.buf.duration) return;
@@ -373,7 +374,7 @@ export function createEditor(root, opts){
   function ovSync(){ for(const g of ovOf()){ const s = SRC[g.p.src], v = s.el, on = t >= g.at && t < g.at + g.dur, lt = clamp((g.in || 0) + t - g.at, 0, Math.max(0, s.dur - .05)), end = (g.in || 0) + t - g.at >= s.dur - .05;
       if(on && playing && !end){ if(v.paused){ v.muted = true; if(Math.abs(v.currentTime - lt) > .08) v.currentTime = lt; const p = v.play(); if(p) p.catch(() => {}); } else if(Math.abs(v.currentTime - lt) > .35 && !v.seeking) v.currentTime = lt; }
       else { if(!v.paused) v.pause(); if(on && !playing && Math.abs(v.currentTime - lt) > .05 && !v.seeking) v.currentTime = lt; }
-      if(on && playing && !end && s.buf && actx && (g.vol ?? 1) > 0 && !OV[g.id]){ const a = actx.createBufferSource(), n = actx.createGain(); a.buffer = s.buf; n.gain.value = g.vol ?? 1; a.connect(n); n.connect(master); a.start(0, lt, Math.max(.01, g.at + g.dur - t)); OV[g.id] = {s:a, g:n}; } else if(OV[g.id] && (!on || !playing)){ try{ OV[g.id].s.stop(); }catch(e){} delete OV[g.id]; } } }
+      if(on && playing && !end && s.buf && actx && (g.vol ?? 1) > 0 && !g.mute && !OV[g.id]){ const a = actx.createBufferSource(), n = actx.createGain(); a.buffer = s.buf; n.gain.value = g.vol ?? 1; a.connect(n); n.connect(master); a.start(0, lt, Math.max(.01, g.at + g.dur - t)); OV[g.id] = {s:a, g:n}; } else if(OV[g.id] && (!on || !playing)){ try{ OV[g.id].s.stop(); }catch(e){} delete OV[g.id]; } } }
   function step(now){ const dt = Math.min(.1, (now - lastNow) / 1000); lastNow = now; if(!playing || !P.clips.length) return;
     const st = starts(), c = P.clips[ci], s = SRC[c.s], e0 = st[ci] + dur(c);
     if(s.kind === 'img') t += dt; else { const v = s.el, vt = v.currentTime;
@@ -459,7 +460,7 @@ export function createEditor(root, opts){
   addEventListener('error', e => lqErr('js', e.error || e.message)); addEventListener('unhandledrejection', e => lqErr('promise', e.reason));
   function dbg(){ const el = root.querySelector('.ed-dbg'); if(!dbgOn){ if(el) el.hidden = true; return; } const n = performance.now(); if(n - dbgLast < 200) return; dbgLast = n;
     const c = P.clips[ci], s = c && SRC[c.s], v = s && s.kind === 'vid' ? s.el : null;
-    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v56${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
+    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v57${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
   let raf = 0, lastAR = 0; /* وقت التوقف: الموشن والتأثيرات ترسم ١١ مرة بالثانية بدل ٦٠، عشان الجهاز يرتاح */ function loop(now){ raf = requestAnimationFrame(loop); dbgFr++; if(root.hidden && !exporting) return; try{ step(now); }catch(e){ lqErr('step', e); } try{ if(playing || dirtyF || (anim() && now - lastAR > 90)){ if(!playing) lastAR = now; dirtyF = false; render(); } }catch(e){ lqErr('render', e); } try{ if(playing) syncUI(); }catch(e){ lqErr('ui', e); } dbg(); }
   raf = requestAnimationFrame(loop);
 
@@ -527,7 +528,7 @@ export function createEditor(root, opts){
       const audio = capAudio(only); if(!audio){ asrEnd(); say('الفيديو ما فيه صوت أقدر أسمعه'); return; }
       const segs = speechSegs(audio); if(!segs.length){ asrEnd(); say('ما سمعت كلام واضح بالفيديو'); return; }
       AP.segs = segs.map(g => g.audio.length / 16000); AP.tot = AP.segs.reduce((a, b) => a + b, 0) || 1; AP.stage = 'load';
-      if(!asrW) asrW = new Worker(new URL('./asr-worker.js?v=56', import.meta.url), {type:'module'});
+      if(!asrW) asrW = new Worker(new URL('./asr-worker.js?v=57', import.meta.url), {type:'module'});
       const dl = {};
       asrW.onmessage = ({data:m}) => {
         if(m.t === 'dl'){ dl[m.file] = [m.loaded, m.total]; let a = 0, b = 0; for(const k in dl){ a += dl[k][0]; b += dl[k][1]; } AP.stage = 'dl'; AP.hadDl = true; AP.dl = a / Math.max(b, 1); }
@@ -642,7 +643,7 @@ export function createEditor(root, opts){
   const SFXI = [['done', 'check', 'تم'], ['sfxpick', 'bolt', 'الصوت'], ['svol', 'vol', 'العلو'], ['rm', 'trash', 'حذف']];
   const MUSI = [['done', 'check', 'تم'], ['mvol', 'vol', 'العلو'], ['music', 'swap', 'تغيير'], ['rm', 'trash', 'حذف']];
   let cur = '';
-  const itemTools = g => { let L = P.mode === 'photo' ? ITEM.filter(x => x[0] !== 'time' && x[0] !== 'pix') : [...ITEM]; if(g && isCarT(g.type)) L = [L[0], ['carp', 'car', 'السيارة'], ...L.slice(1)]; return L; };
+  const itemTools = g => { let L = P.mode === 'photo' ? ITEM.filter(x => x[0] !== 'time' && x[0] !== 'pix') : [...ITEM]; if(g && P.mode !== 'photo') L.splice(2, 0, g.mute ? ['msnd', 'mute', 'الصوت مطفي'] : ['msnd', 'vol', 'الصوت شغال']); if(g && isCarT(g.type)) L = [L[0], ['carp', 'car', 'السيارة'], ...L.slice(1)]; return L; };
   function toolList(){ if(!sel) return P.mode === 'photo' ? MAIN_P : MAIN_V; if(sel.k === 'clip') return P.mode === 'photo' ? MAIN_P : CLIP; if(sel.k === 'item'){ const g = selItem(); return g && g.kind === 'cap' ? CAPI : itemTools(g); } if(sel.k === 'sfx') return SFXI; return MUSI; }
   // نفس حلقات الواجهة: لون ونسبة لكل أداة
   const RING = {pix:['#E99320', .72], crop:['#4A7983', .75], adj:['#BD3F16', .82], lut:['#E99320', .7], motion:['#7DA7A6', .64], caps:['#E99320', .48], tr:['#4A7983', .7], sfx:['#BD3F16', .36], fx:['#7DA7A6', .55], music:['#E99320', .6], ratio:['#4A7983', .4], add:['#7DA7A6', .9], bg:['#BD3F16', .5]},
@@ -660,6 +661,7 @@ export function createEditor(root, opts){
       if(k === 'ml' || k === 'mr'){ const j = sel.i + (k === 'ml' ? -1 : 1); if(j < 0 || j >= P.clips.length) return; pause(); [P.clips[sel.i], P.clips[j]] = [P.clips[j], P.clips[sel.i]]; sel.i = j; commit(); renderTL(); return seek(starts()[j]); }
       if(k === 'dup'){ const n = {...JSON.parse(JSON.stringify(c)), id:uid()}; P.clips.splice(sel.i + 1, 0, n); commit(); return renderTL(); }
       if(k === 'rm'){ if(P.clips.length === 1){ say('هذا آخر مقطع'); return; } pause(); P.clips.splice(sel.i, 1); sel = null; commit(); renderTL(); seek(Math.min(t, total())); view(''); return tool(); } }
+    if(k === 'msnd' && sel && sel.k === 'item'){ const g = selItem(); if(!g) return; g.mute = !g.mute; if(g.mute && OV[g.id]){ try{ OV[g.id].s.stop(); }catch(e){} delete OV[g.id]; } commit(); renderTL(); say(g.mute ? 'انشال صوت هالموشن' : 'رجع صوت هالموشن'); return tool(); }
     if(k === 'dup' && sel && sel.k === 'item'){ const g = selItem(), n = {...JSON.parse(JSON.stringify(g)), id:uid(), at:Math.min(g.at + g.dur, Math.max(0, total() - .5))}; P.items.push(n); sel = {k:'item', id:n.id}; commit(); renderTL(); seek(n.at + .05); return tool(); }
     if(k === 'rm'){ if(sel.k === 'item') P.items = P.items.filter(x => x.id !== sel.id); else if(sel.k === 'sfx') P.sfx = P.sfx.filter(x => x.id !== sel.id); else if(sel.k === 'music'){ musicStop(); P.music = null; }
       sel = null; commit(); renderTL(); view(''); dirtyF = true; return tool(); }
@@ -1032,7 +1034,7 @@ export function createEditor(root, opts){
     if(d.ccat){ capCat = d.ccat; return view(cur); }
     if(d.capall){ capAll = d.capall === '1'; renderTL(); return view(cur); }
     if(d.capdel !== undefined){ const n = capN(); P.items = P.items.filter(g => g.kind !== 'cap'); capAll = false; if(sel && sel.k === 'item' && !P.items.some(g => g.id === sel.id)) sel = null; commit(); renderTL(); dirtyF = true; say(`انمسح ${n} كابشن، تقدر ترجعهم بزر التراجع`); return view(cur); }
-    if(d.cs){ if(P.cap.style === d.cs) P.cap.style = 'bold'; else Object.assign(P.cap, presetCap(d.cs)); loadFont(P.cap.font); commit(); dirtyF = true; capShow(); return view(cur); }
+    if(d.cs){ if(P.cap.style === d.cs) Object.assign(P.cap, presetCap('bold') || {style:'bold', font:'Tajawal'}); else Object.assign(P.cap, presetCap(d.cs)); loadFont(P.cap.font); commit(); dirtyF = true; capShow(); return view(cur); }
     if(d.sfc){ stopPrev(); sfxCat = d.sfc; return view(cur); }
     if(d.sf){ const s = sel && sel.k === 'sfx' ? sfxOf(sel.id) : null;
       if(s && s.name === d.sf){ stopPrev(); P.sfx = P.sfx.filter(x => x.id !== s.id); sel = null; commit(); renderTL(); tool(); say('انشال الصوت'); return view('sfx'); }

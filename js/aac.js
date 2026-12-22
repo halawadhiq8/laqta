@@ -52,7 +52,8 @@ export async function aacFromFile(f){
   const tr = kids(v, 8, v.byteLength).filter(k => k.t === 'trak').map(t => track(v, t)).filter(Boolean);
   if(!tr.length) return null; const T = tr.sort((a, b) => a.cfg.ch - b.cfg.ch).find(t => t.cfg.ch <= 2) || tr[0];
   const total = T.sizes.reduce((a, b) => a + b, 0) + T.sizes.length * 7, out = new Uint8Array(total); let o = 0, si = 0;
-  const {ot, fi, ch} = T.cfg;
+  // HE-AAC (واتساب وانستقرام): ADTS ما يعرف إلا النوع الأساسي LC، وفك التشفير يلقى الباقي بروحه. سفاري يرفض لو انكتب غير جذي
+  const {fi, ch} = T.cfg, ot = T.cfg.ot >= 1 && T.cfg.ot <= 4 ? T.cfg.ot : 2;
   for(let c = 0; c < T.chunks.length && si < T.sizes.length; c++){
     const k = T.per[c]; let len = 0; for(let j = 0; j < k && si + j < T.sizes.length; j++) len += T.sizes[si + j];
     const buf = new Uint8Array(await f.slice(T.chunks[c], T.chunks[c] + len).arrayBuffer()); let p = 0;

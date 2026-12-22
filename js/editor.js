@@ -4,9 +4,9 @@
 import {LOOKS, GROUPS, NOTES, lut as lookLut, process as gradePx} from './looks.js';
 import {BGS} from './bgs.js';
 import * as GAR from './garage.js';
-import {CS as CAPS100, CATS as CAPCATS, BY as CAPBY, drawCapX, presetCap} from './capstyles.js?v=58';
-import * as ST from './store.js?v=58';
-import {createPX, createLab, PXS, PXI, PALS, DIRS, SHAPES, NODIR, pxNew, GT, loadGT} from './pixel.js?v=58';
+import {CS as CAPS100, CATS as CAPCATS, BY as CAPBY, drawCapX, presetCap} from './capstyles.js?v=59';
+import * as ST from './store.js?v=59';
+import {createPX, createLab, PXS, PXI, PALS, DIRS, SHAPES, NODIR, pxNew, GT, loadGT} from './pixel.js?v=59';
 const G = window.MontajiGFX;
 // بدون إيموجي نهائياً: أي نص ينرسم بالكانفس (موشن، كابشن، نصوص المستخدم) ينشال منه الإيموجي
 const EMO = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u20E3\u200D]/gu;
@@ -328,7 +328,7 @@ export function createEditor(root, opts){
   // صوت الفيديو: أول شي نطلع الصوت بروحه من الملف (خفيف، الآيفون يقدر عليه حتى لو الفيديو كبير)، وإذا ما زبط نفك الملف كامل
   const decodeAB = ab => new Promise((ok, no) => { const p = actx.decodeAudioData(ab, ok, no); if(p && p.catch) p.catch(no); });
   async function vaDecode(so, file){ audio(); if(!actx){ so.buf = null; return; } so.adec = 1;
-    try{ const {aacFromFile} = await import('./aac.js?v=47'); const ab = await aacFromFile(file); if(ab && ab.byteLength > 64){ so.buf = await decodeAB(ab); so.adec = 2; dirtyF = true; return; } }catch(e){ lqErr('aac', e); }
+    try{ const {aacFromFile} = await import('./aac.js?v=59'); const ab = await aacFromFile(file); if(ab && ab.byteLength > 64){ so.buf = await decodeAB(ab); so.adec = 2; dirtyF = true; return; } }catch(e){ lqErr('aac', e); }
     try{ if(file.size > (IOS ? 150e6 : 700e6)) throw new Error('too big ' + Math.round(file.size / 1e6) + 'MB'); so.buf = await decodeAB(await file.arrayBuffer()); so.adec = 2; }catch(e){ so.buf = null; so.adec = 3; lqErr('decode', e); } dirtyF = true; }
   let va = null;
   function vaStop(){ if(va){ try{ va.s.stop(); }catch(e){} va = null; } }
@@ -460,7 +460,7 @@ export function createEditor(root, opts){
   addEventListener('error', e => lqErr('js', e.error || e.message)); addEventListener('unhandledrejection', e => lqErr('promise', e.reason));
   function dbg(){ const el = root.querySelector('.ed-dbg'); if(!dbgOn){ if(el) el.hidden = true; return; } const n = performance.now(); if(n - dbgLast < 200) return; dbgLast = n;
     const c = P.clips[ci], s = c && SRC[c.s], v = s && s.kind === 'vid' ? s.el : null;
-    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v58${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
+    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v59${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
   let raf = 0, lastAR = 0; /* وقت التوقف: الموشن والتأثيرات ترسم ١١ مرة بالثانية بدل ٦٠، عشان الجهاز يرتاح */ function loop(now){ raf = requestAnimationFrame(loop); dbgFr++; if(root.hidden && !exporting) return; try{ step(now); }catch(e){ lqErr('step', e); } try{ if(playing || dirtyF || (anim() && now - lastAR > 90)){ if(!playing) lastAR = now; dirtyF = false; render(); } }catch(e){ lqErr('render', e); } try{ if(playing) syncUI(); }catch(e){ lqErr('ui', e); } dbg(); }
   raf = requestAnimationFrame(loop);
 
@@ -482,7 +482,7 @@ export function createEditor(root, opts){
 
   // ---------- كابشن تلقائي من صوت الفيديو (Whisper على الجهاز) ----------
   const ASR_M = IOS && !matchMedia('(min-width:700px)').matches ? 'base' : 'small'; // الآيفون: نموذج أخف (80 ميقا) عشان الذاكرة
-  let asrW = null, asrBusy = false, asrLang = 'arabic', asrScope = 'all', capMan = false, capPerV = 3;
+  let asrW = null, asrJob = 0, asrBusy = false, asrLang = 'arabic', asrScope = 'all', capMan = false, capPerV = 3;
   // بعد ما يخلص (أو تلغيه) نسكر العامل عشان الذاكرة ترجع للمحرر وما يعلق الجوال
   function asrEnd(){ asrBusy = false; apStop(); if(asrW){ try{ asrW.terminate(); }catch(e){} asrW = null; } if(cur === 'caps') view('caps'); }
   function capAudio(only){ const R = 16000, T = total(), out = new Float32Array(Math.max(1, Math.ceil(T * R))), st = starts(); let any = false;
@@ -490,11 +490,15 @@ export function createEditor(root, opts){
       const a = Math.floor(st[i] * R), e = Math.min(out.length, Math.floor((st[i] + dur(c)) * R));
       for(let j = a; j < e; j++){ const x = (c.in + (j / R - st[i]) * c.sp) * sr, x0 = Math.floor(x), f = x - x0; if(x0 < 0) continue; if(x0 + 1 >= b.length) break; let v = 0; for(let k = 0; k < nc; k++) v += ch[k][x0] * (1 - f) + ch[k][x0 + 1] * f; out[j] = Number.isFinite(v) ? v / nc : 0; } });
     return any ? out : null; }
+  // يعلّي المقطع الواطي عشان الذكاء الاصطناعي يسمعه زين
+  function loud(x){ let q = 0, p = 0; for(let i = 0; i < x.length; i++){ const v = Math.abs(x[i]); q += v * v; if(v > p) p = v; } const r = Math.sqrt(q / Math.max(1, x.length)), g = Math.min(100, .1 / Math.max(r, 1e-6)); if(g > 1.2) for(let i = 0; i < x.length; i++) x[i] = Math.max(-1, Math.min(1, x[i] * g)); return x; }
   // يلقى المقاطع اللي فيها صوت (يشيل السكوت) ويقسمها لقطع أقصاها 28 ثانية
   function speechSegs(x){ const R = 16000, F = 320, n = Math.floor(x.length / F), e = new Float32Array(n); for(let i = 0; i < n; i++){ let q = 0; for(let j = i * F; j < (i + 1) * F; j++) q += x[j] * x[j]; e[i] = Math.sqrt(q / F); }
-    const so = Array.from(e).sort((a, b) => a - b), floor = so[Math.floor(n * .2)] || 0, th = Math.max(.006, floor * 2.5), on = []; for(let i = 0; i < n; i++) if(e[i] > th) on.push(i);
+    // الحد يمشي مع علو الفيديو نفسه: الصوت الواطي ينسمع، ولو فيه هوا أو موسيقى طول الوقت ناخذ الصوت كله بدل ما نضيّع الكلام
+    const so = Array.from(e).sort((a, b) => a - b), floor = so[Math.floor(n * .2)] || 0, top = so[Math.floor(n * .95)] || 0, pk = so[n - 1] || 0; if(pk < .0004) return [];
+    const th = Math.max(.0003, pk * .02, Math.min(floor * 2.5, top * .25)), on = []; for(let i = 0; i < n; i++) if(e[i] > th) on.push(i);
     const rg = []; for(const i of on){ const L = rg[rg.length - 1]; if(L && i - L[1] <= 50) L[1] = i; else rg.push([i, i]); }
-    const out = []; for(let [a, b] of rg){ if(b - a < 10) continue; a = Math.max(0, a - 15); b = Math.min(n, b + 20); for(let s0 = a; s0 < b; s0 += 1400){ const s1 = Math.min(b, s0 + 1400); out.push({a:s0 * F / R, audio:x.slice(s0 * F, s1 * F)}); } }
+    const out = []; for(let [a, b] of rg){ if(b - a < 10) continue; a = Math.max(0, a - 15); b = Math.min(n, b + 20); for(let s0 = a; s0 < b; s0 += 1400){ const s1 = Math.min(b, s0 + 1400); out.push({a:s0 * F / R, audio:loud(x.slice(s0 * F, s1 * F))}); } }
     return out; }
   function capsFromWords(ws, per, A = 0, B = total()){ ws = ws.filter(w => /[\p{L}\p{N}]/u.test(w.text) && w.timestamp && w.timestamp[0] != null);
     // Whisper أحياناً يهلوس بالمقاطع اللي ما فيها كلام: نشيل الكلمة اللي تتكرر ورا بعض وايد
@@ -502,9 +506,9 @@ export function createEditor(root, opts){
     ws.forEach((w, i) => { const gap = cur.length ? w.timestamp[0] - cur[cur.length - 1].timestamp[1] : 0; if(cur.length && (cur.length >= per || gap > .7 || /[.!?؟،,]$/.test(cur[cur.length - 1].text.trim()))) { groups.push(cur); cur = []; } cur.push(w); });
     if(cur.length) groups.push(cur);
     P.items = P.items.filter(x => !(x.kind === 'cap' && x.at >= A - .05 && x.at < B - .05));
-    groups.forEach((g, i) => { const a = Math.max(A, g[0].timestamp[0]), nx = groups[i + 1] ? groups[i + 1][0].timestamp[0] : Math.min(T, B); let e = (g[g.length - 1].timestamp[1] ?? a + .6) + .25; e = Math.min(Math.max(e, a + .5), nx, T); if(e - a < .15) return;
-      P.items.push({id:uid(), kind:'cap', text:g.map(w => w.text.trim()).join(' ').replace(/[.،,]+$/, ''), at:a, dur:e - a}); });
-    return groups.length; }
+    let made = 0; groups.forEach((g, i) => { const a = Math.max(A, g[0].timestamp[0]), nx = groups[i + 1] ? groups[i + 1][0].timestamp[0] : Math.min(T, B); let e = (g[g.length - 1].timestamp[1] ?? a + .6) + .25; e = Math.min(Math.max(e, a + .5), nx, T); if(e - a < .15) return;
+      P.items.push({id:uid(), kind:'cap', text:g.map(w => w.text.trim()).join(' ').replace(/[.،,]+$/, ''), at:a, dur:e - a}); made++; });
+    return made; }
   // ---------- عداد الكابشن التلقائي: شريط تقدم + ساعة + نسبة، يبان حتى لو سكرت اللوحة ----------
   const AP = {stage:'', t0:0, dl:0, hadDl:false, segs:[], si:0, segT0:0, done:0, tot:1, rate:ASR_M === 'base' ? .6 : 1.6, timer:0, pct:0};
   const mmss = s => { s = Math.max(0, Math.round(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
@@ -521,14 +525,18 @@ export function createEditor(root, opts){
   function apStop(){ clearInterval(AP.timer); AP.stage = ''; const pill = root.querySelector('.asr-pill'); if(pill) pill.hidden = true; }
   const apBox = () => `<div class="asr-box" id="asrBox"><div class="asr-top"><span class="asr-sp"></span><b>${AP_TXT[AP.stage] || ''}</b><span data-pc>${Math.round(AP.pct)}%</span></div><div class="asr-bar"><i style="width:${Math.round(AP.pct)}%"></i></div><div class="asr-bot"><span data-tm>00:00</span><span data-lf></span></div></div>`;
   function capAuto(per){ if(asrBusy) return; if(!P.clips.length){ say('أضف فيديو أول'); return; } const only = asrScope === 'sel' && P.clips.length > 1 ? (sel && sel.k === 'clip' ? sel.i : ci) : null, st = starts(), A = only == null ? 0 : st[only], B = only == null ? total() : st[only] + dur(P.clips[only]);
-    if(only != null){ const so = SRC[P.clips[only].s]; if(so && so.adec === 1){ say('لحظة، أجهز صوت الفيديو…'); return; } }
     asrBusy = true; apStart(); if(cur === 'caps') view('caps');
     // نعطي الشاشة فرصة ترسم العداد قبل الشغل الثقيل
-    setTimeout(() => {
-      const audio = capAudio(only); if(!audio){ asrEnd(); say('الفيديو ما فيه صوت أقدر أسمعه'); return; }
+    const job = ++asrJob;
+    setTimeout(async () => {
+      // صوت الفيديو لازم يخلص تجهيزه أول، وإلا ينحسب الفيديو بدون صوت
+      const mine = P.clips.filter((c, i) => only == null || i === only).map(c => SRC[c.s]).filter(o => o && o.kind === 'vid');
+      for(let w = 0; w < 450 && mine.some(o => o.adec === 1) && asrBusy && job === asrJob; w++) await new Promise(r => setTimeout(r, 200));
+      if(!asrBusy || job !== asrJob) return;
+      const audio = capAudio(only); if(!audio){ asrEnd(); say(mine.some(o => o.adec === 3) ? 'ما لقيت صوت أقدر أقراه بهذا الفيديو' : 'الفيديو ما فيه صوت أقدر أسمعه'); return; }
       const segs = speechSegs(audio); if(!segs.length){ asrEnd(); say('ما سمعت كلام واضح بالفيديو'); return; }
       AP.segs = segs.map(g => g.audio.length / 16000); AP.tot = AP.segs.reduce((a, b) => a + b, 0) || 1; AP.stage = 'load';
-      if(!asrW) asrW = new Worker(new URL('./asr-worker.js?v=58', import.meta.url), {type:'module'});
+      if(!asrW) asrW = new Worker(new URL('./asr-worker.js?v=59', import.meta.url), {type:'module'});
       const dl = {};
       asrW.onmessage = ({data:m}) => {
         if(m.t === 'dl'){ dl[m.file] = [m.loaded, m.total]; let a = 0, b = 0; for(const k in dl){ a += dl[k][0]; b += dl[k][1]; } AP.stage = 'dl'; AP.hadDl = true; AP.dl = a / Math.max(b, 1); }
@@ -537,7 +545,7 @@ export function createEditor(root, opts){
         else if(m.t === 'seg'){ const now = performance.now() / 1000; if(m.i > 0){ const len = AP.segs[m.i - 1]; AP.done += len; const r = (now - AP.segT0) / Math.max(len, 1); AP.rate = AP.rate * .3 + r * .7; } AP.si = m.i; AP.segT0 = now; AP.stage = 'run'; }
         else if(m.t === 'done'){ AP.stage = 'end'; apDraw(); asrEnd(); const words = m.words ? m.chunks : m.chunks.flatMap(c => { const ws = c.text.trim().split(/\s+/), [a, b] = c.timestamp, d = ((b ?? total()) - a) / ws.length; return ws.map((w, i) => ({text:w, timestamp:[a + i * d, a + (i + 1) * d]})); });
           const n = capsFromWords(words, per, A, B); if(!n){ say('ما سمعت كلام واضح بالفيديو'); return; } loadFont(P.cap.font); commit(); renderTL(); say(`سويت ${n} كابشن`); seek(A); view('capst'); }
-        else if(m.t === 'err'){ asrEnd(); say('ما قدرت أسمع الفيديو. تأكد من النت أول مرة وجرب مرة ثانية'); console.warn('asr', m.e); } };
+        else if(m.t === 'err'){ asrEnd(); say(m.step === 'run' ? 'صار خطأ وقت سماع الفيديو. جرب مرة ثانية' : 'ما كمل تحميل الذكاء الاصطناعي. تأكد من النت وجرب مرة ثانية'); console.warn('asr', m.e); } };
       asrW.onerror = e => { asrEnd(); say('ما قدرت أشغّل الذكاء الاصطناعي على هذا الجهاز'); console.warn('asr', e.message); };
       asrW.postMessage({t:'go', segs, lang:asrLang, words:true, model:ASR_M}, segs.map(g => g.audio.buffer));
     }, 60); }

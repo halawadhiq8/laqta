@@ -2,7 +2,7 @@
    - الصفحة نفسها: نجيبها من النت، وإذا تأخر النت أكثر من ٢٫٥ ثانية نفتح النسخة المحفوظة على طول.
    - الملفات اللي فيها رقم نسخة (?v=): ما تتغير أبداً، فناخذها من الجهاز مباشرة.
    - باقي الملفات (خطوط، صور، خرائط): نعطي المحفوظة فوراً ونحدّثها من النت بالخلفية. */
-const C = 'laqta-v53';
+const C = 'laqta-v54';
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('laqta-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 const put = (req, r) => { if(r && r.ok && r.type === 'basic'){ const c = r.clone(); caches.open(C).then(x => x.put(req, c)).catch(() => {}); } return r; };

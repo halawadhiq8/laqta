@@ -767,3 +767,11 @@ html:not(.lq-en) .hp-go svg{transform:scaleX(-1)}
 .cap-all .cap-del{display:flex;align-items:center;gap:6px;background:#BD3F16;border-color:#BD3F16}
 .cap-all .cap-del svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .cap-all .cap-x{background:transparent}
+/* v54: نسخ ستايل */
+.sc-packs{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:8px 0}
+.sc-packs button{display:flex;align-items:center;gap:14px;padding:14px;border-radius:20px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:#EEF3F2;text-align:start}
+.sc-packs b{flex:none;width:58px;height:58px;border-radius:16px;display:flex;align-items:center;justify-content:center;font:800 30px Rubik,system-ui,sans-serif;color:#1a0e02;background:linear-gradient(140deg,#E99320,#BD3F16)}
+.sc-packs span{display:flex;flex-direction:column;gap:3px;font-size:12px;color:rgba(238,243,242,.7)}
+.sc-packs i{font-style:normal}
+.sc-no{margin-inline-start:auto;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font:800 20px Rubik,system-ui,sans-serif;color:#1a0e02;background:linear-gradient(140deg,#E99320,#BD3F16)}
+.sc-tabs{margin-top:4px}.sc-tabs button{flex:1;justify-content:center}

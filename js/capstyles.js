@@ -6,7 +6,7 @@ const eo = t => 1 - Math.pow(1 - t, 3), eb = t => { const c = 1.7; return 1 + (c
 const ebn = t => { const n = 7.5625, d = 2.75; if(t < 1 / d) return n * t * t; if(t < 2 / d) return n * (t -= 1.5 / d) * t + .75; if(t < 2.5 / d) return n * (t -= 2.25 / d) * t + .9375; return n * (t -= 2.625 / d) * t + .984375; };
 const AR = /[\u0600-\u06FF]/;
 
-export const CATS = [['clean', 'أساسي', 'Clean'], ['box', 'صناديق', 'Boxes'], ['word', 'كلمة كلمة', 'Word by word'], ['hl', 'تمييز الكلمة', 'Highlight'], ['neon', 'نيون وتوهج', 'Neon & glow'], ['cinema', 'سينمائي', 'Cinematic'], ['viral', 'تريند', 'Viral'], ['grad', 'متدرج', 'Gradient'], ['retro', 'ريترو وكوميك', 'Retro & comic'], ['type', 'كتابة وظهور', 'Typing & reveal']];
+export const CATS = [['clean', 'أساسي', 'Clean'], ['box', 'صناديق', 'Boxes'], ['word', 'كلمة كلمة', 'Word by word'], ['hl', 'تمييز الكلمة', 'Highlight'], ['neon', 'نيون وتوهج', 'Neon & glow'], ['cinema', 'سينمائي', 'Cinematic'], ['viral', 'تريند', 'Viral'], ['grad', 'متدرج', 'Gradient'], ['retro', 'ريترو وكوميك', 'Retro & comic'], ['type', 'كتابة وظهور', 'Typing & reveal'], ['sc1', 'نسخ ستايل ١', 'Style copy 1']];
 
 // [id, عربي, English, إعدادات]
 const L = {
@@ -119,7 +119,19 @@ type: [
   ['ty_rdrop', 'تنضاف من فوق', 'Drop reveal', {m:'reveal', wan:'drop', st:.14, sc:'#000'}],
   ['ty_rcolor', 'تنضاف وتتلون', 'Colour reveal', {m:'reveal', wan:'pop', hl:'color', st:.14, sc:'#000'}],
   ['ty_term', 'شاشة كمبيوتر', 'Terminal', {m:'type', cursor:1, col:'#7CFF6B', bg:'box', bgc:'rgba(0,0,0,.85)', font:'IBM Plex Sans Arabic', up:.8}],
-  ['ty_wave', 'موجة', 'Wave', {m:'reveal', wan:'bounce', wave:1, st:.14, sc:'#000'}]]
+  ['ty_wave', 'موجة', 'Wave', {m:'reveal', wan:'bounce', wave:1, st:.14, sc:'#000'}]],
+// نسخ ستايل ١: كبسولة داكنة صغيرة، والكلمة اللي تنقال يطلع وراها مربع وردي
+sc1: [
+  ['sc1_box', 'مربع وردي', 'Pink word box', {m:'kara', bg:'box', bgc:'rgba(14,14,20,.88)', bd:'rgba(255,255,255,.1)', bw:2, hl:'box', hlc:'#E8408A', hlt:'#FFFFFF', font:'IBM Plex Sans Arabic', up:.62, an:'pop'}],
+  ['sc1_text', 'كلمة وردية', 'Pink word', {m:'kara', bg:'box', bgc:'rgba(14,14,20,.88)', bd:'rgba(255,255,255,.1)', bw:2, hl:'color', hlc:'#FF4F9A', font:'IBM Plex Sans Arabic', up:.62, an:'pop'}],
+  ['sc1_dim', 'الباقي باهت', 'Dim the rest', {m:'kara', bg:'box', bgc:'rgba(14,14,20,.88)', bd:'rgba(255,255,255,.1)', bw:2, hl:'color', hlc:'#FF4F9A', fut:.4, font:'IBM Plex Sans Arabic', up:.62, an:'pop'}],
+  ['sc1_glow', 'إطار وردي', 'Pink edge', {m:'kara', bg:'box', bgc:'rgba(20,10,16,.9)', bd:'#FF4F9A', bw:3, hl:'box', hlc:'#E8408A', hlt:'#FFFFFF', font:'IBM Plex Sans Arabic', up:.62, an:'pop'}],
+  ['sc1_lime', 'مربع ليموني', 'Lime word box', {m:'kara', bg:'box', bgc:'rgba(14,14,20,.88)', bd:'rgba(255,255,255,.1)', bw:2, hl:'box', hlc:'#C6FF3D', hlt:'#111111', font:'IBM Plex Sans Arabic', up:.62, an:'pop'}],
+  ['sc1_cyan', 'مربع سماوي', 'Cyan word box', {m:'kara', bg:'box', bgc:'rgba(14,14,20,.88)', bd:'rgba(255,255,255,.1)', bw:2, hl:'box', hlc:'#3DE0FF', hlt:'#111111', font:'IBM Plex Sans Arabic', up:.62, an:'pop'}],
+  ['sc1_reveal', 'كلمة تنضاف', 'Word by word pill', {m:'reveal', wan:'pop', bg:'box', bgc:'rgba(14,14,20,.88)', bd:'rgba(255,255,255,.1)', bw:2, hl:'color', hlc:'#FF4F9A', font:'IBM Plex Sans Arabic', up:.62}],
+  ['sc1_line', 'كل سطر بصندوق', 'Box per line', {m:'kara', bg:'line', bgc:'rgba(14,14,20,.88)', hl:'box', hlc:'#E8408A', hlt:'#FFFFFF', font:'IBM Plex Sans Arabic', up:.66, an:'pop'}],
+  ['sc1_pixel', 'بكسل ليموني', 'Pixel lime', {bg:'box', bgc:'rgba(8,12,8,.92)', bd:'#C6FF3D', bw:4, col:'#C6FF3D', font:'Handjet', up:.95, an:'pop'}],
+  ['sc1_pixpink', 'بكسل وردي', 'Pixel pink', {bg:'box', bgc:'rgba(16,8,12,.92)', bd:'#FF4F9A', bw:4, col:'#FF4F9A', font:'Handjet', up:.95, an:'pop'}]]
 };
 
 export const CS = []; export const BY = {};

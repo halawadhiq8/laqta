@@ -757,3 +757,13 @@ html:not(.lq-en) .hp-go svg{transform:scaleX(-1)}
 .ed-out{background:rgba(5,12,14,.97)}
 .glass-card{background:linear-gradient(160deg,rgba(57,92,98,.55),rgba(22,46,52,.6))}
 .hm-stats,.hm-proj{background:rgba(19,43,53,.7)}
+/* v53: تحديد كل الكابشن */
+.cap-all{display:flex;align-items:center;gap:8px;margin:2px 0 10px;padding:8px 8px 8px 12px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:13px;color:rgba(238,243,242,.85)}
+.cap-all>span{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
+.cap-all>span svg{width:18px;height:18px;fill:none;stroke:var(--c6,#E99320);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cap-all b{color:var(--c6,#E99320)}
+.cap-all button{flex:none;padding:9px 14px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:#EEF3F2;font:600 13px var(--f)}
+.cap-all.on{border-color:rgba(233,147,32,.55);background:rgba(233,147,32,.1)}
+.cap-all .cap-del{display:flex;align-items:center;gap:6px;background:#BD3F16;border-color:#BD3F16}
+.cap-all .cap-del svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cap-all .cap-x{background:transparent}

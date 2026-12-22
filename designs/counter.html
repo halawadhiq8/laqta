@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Laqta · Caption progress · 20 designs</title>
+<link rel="stylesheet" href="../css/fonts.css">
+<style>
+:root{--bg:#081114;--card:#0f1d22;--line:rgba(255,255,255,.08);--ink:#EEF3F2;--mut:rgba(238,243,242,.55);--o:#E99320;--o2:#BD3F16;--t:#7DA7A6;--t2:#2E6B6C;--f:'Rubik',system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f);padding:22px 14px 60px}
+h1{font-size:22px;font-weight:700;letter-spacing:-.01em}
+.sub{color:var(--mut);font-size:13px;margin:6px 0 18px;line-height:1.5}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;max-width:1100px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px;position:relative;overflow:hidden}
+.no{position:absolute;top:10px;left:12px;font:700 12px var(--f);color:var(--o);background:rgba(233,147,32,.12);border-radius:99px;padding:3px 9px;z-index:3}
+.nm{position:absolute;top:12px;right:14px;font-size:11px;color:var(--mut);z-index:3}
+.stage{height:150px;margin-top:22px;display:flex;align-items:center;justify-content:center;position:relative}
+.lbl{font-size:13px;font-weight:600}
+.tm{font:500 12px var(--f);color:var(--mut);direction:ltr;font-variant-numeric:tabular-nums}
+.pc{font-variant-numeric:tabular-nums;direction:ltr}
+/* 1 ring */
+.d1 .ring{width:110px;height:110px;position:relative}
+.d1 svg{transform:rotate(-90deg)}
+.d1 .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.d1 .in b{font-size:26px}
+/* 2 bars */
+.d2 .wrap{width:100%}
+.d2 .bars{display:flex;align-items:center;gap:3px;height:70px}
+.d2 .bars i{flex:1;border-radius:3px;background:rgba(255,255,255,.12);transition:background .2s}
+.d2 .row{display:flex;justify-content:space-between;margin-top:12px}
+/* 3 typing */
+.d3 .wrap{width:100%}
+.d3 .cap{font:600 22px 'Tajawal',sans-serif;direction:rtl;text-align:center;min-height:34px}
+.d3 .cap::after{content:'';display:inline-block;width:2px;height:22px;background:var(--o);margin-inline-start:3px;vertical-align:middle;animation:blink .8s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.d3 .hair{height:2px;background:rgba(255,255,255,.08);margin-top:16px;border-radius:2px}
+.d3 .hair i{display:block;height:100%;background:var(--o)}
+.d3 .row{display:flex;justify-content:space-between;margin-top:8px}
+/* 4 odometer */
+.d4 .big{font:800 76px/1 var(--f);letter-spacing:-.04em;display:flex;align-items:flex-start}
+.d4 .big small{font-size:28px;color:var(--o);margin-top:8px}
+.d4 .meta{position:absolute;bottom:4px;left:0;right:0;display:flex;justify-content:space-between}
+/* 5 liquid */
+.d5 .pill{width:100%;height:64px;border-radius:99px;border:1.5px solid rgba(233,147,32,.4);position:relative;overflow:hidden;background:rgba(255,255,255,.03)}
+.d5 .liq{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--o2),var(--o));overflow:hidden}
+.d5 .liq::after{content:'';position:absolute;right:-20px;top:-10px;width:40px;height:84px;background:radial-gradient(circle at 0 50%,transparent 18px,var(--o) 19px);animation:wv 1s linear infinite;opacity:.6}
+@keyframes wv{50%{transform:translateY(8px)}}
+.d5 .tx{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 22px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+/* 6 steps */
+.d6 .steps{display:flex;gap:6px;width:100%}
+.d6 .st{flex:1;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.d6 .st i{display:block;width:100%;height:6px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden}
+.d6 .st i b{display:block;height:100%;background:var(--o);width:0}
+.d6 .st span{font-size:11px;color:var(--mut)}
+.d6 .st.on span{color:var(--ink)}
+.d6 .st.ok span{color:var(--t)}
+.d6 .foot{position:absolute;bottom:6px;left:0;right:0;display:flex;justify-content:space-between}
+/* 7 scanner */
+.d7 canvas{width:100%;height:110px}
+.d7 .foot{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between}
+/* 8 orbit */
+.d8 .orb{width:120px;height:120px;position:relative}
+.d8 .orb i{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--o);left:55px;top:55px}
+.d8 .core{position:absolute;inset:32px;border-radius:50%;background:rgba(233,147,32,.12);border:1px solid rgba(233,147,32,.4);display:flex;align-items:center;justify-content:center;font:700 18px var(--f)}
+.d8 .side{position:absolute;right:6px;bottom:6px;text-align:right}
+.d8 .side2{position:absolute;left:6px;bottom:6px}
+/* 9 mini timeline */
+.d9 .wrap{width:100%}
+.d9 .tl{position:relative;height:58px;border-radius:12px;background:rgba(255,255,255,.04);overflow:hidden}
+.d9 .clip{position:absolute;top:8px;height:20px;left:0;right:0;background:repeating-linear-gradient(90deg,#24434a 0 28px,#1b343a 28px 30px)}
+.d9 .cb{position:absolute;top:33px;height:17px;border-radius:5px;background:var(--t2);border:1px solid var(--t);font:600 9px 'Tajawal';color:#dff;display:flex;align-items:center;justify-content:center;overflow:hidden;transform-origin:left;animation:pop .3s ease-out}
+@keyframes pop{from{transform:scaleX(0)}}
+.d9 .ph{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 8px var(--o)}
+.d9 .row{display:flex;justify-content:space-between;margin-top:10px}
+/* 10 radar */
+.d10 .rad{width:120px;height:120px;border-radius:50%;position:relative;border:1px solid rgba(125,167,166,.3);background:radial-gradient(circle,transparent 38%,rgba(125,167,166,.08) 39%,transparent 40%,transparent 68%,rgba(125,167,166,.08) 69%,transparent 70%)}
+.d10 .sw{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,rgba(233,147,32,.55),transparent 25%);animation:spin 1.6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.d10 .c{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 22px var(--f)}
+.d10 .l{position:absolute;left:8px;bottom:6px}.d10 .r{position:absolute;right:8px;bottom:6px}
+/* 11 pixel grid */
+.d11 .px{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;width:100%}
+.d11 .px i{aspect-ratio:1;border-radius:2px;background:rgba(255,255,255,.07)}
+.d11 .px i.on{background:var(--o)}
+.d11 .px i.hot{background:#fff}
+.d11 .row{position:absolute;bottom:2px;left:0;right:0;display:flex;justify-content:space-between}
+/* 12 split flap */
+.d12 .fl{display:flex;gap:5px}
+.d12 .fl span{width:42px;height:60px;border-radius:8px;background:linear-gradient(#1d3238 50%,#16282d 50%);display:flex;align-items:center;justify-content:center;font:700 38px var(--f);position:relative;box-shadow:inset 0 -1px 0 rgba(255,255,255,.05)}
+.d12 .fl span::after{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:#081114}
+.d12 .fl em{font-style:normal;font:700 30px var(--f);color:var(--o);align-self:center}
+.d12 .row{position:absolute;bottom:2px;left:0;right:0;display:flex;justify-content:space-between}
+/* 13 glow + particles */
+.d13 .wrap{width:100%;position:relative}
+.d13 .tr{height:10px;border-radius:99px;background:rgba(255,255,255,.07);position:relative}
+.d13 .fi{position:absolute;inset:0 auto 0 0;border-radius:inherit;background:linear-gradient(90deg,var(--t2),var(--o));box-shadow:0 0 18px rgba(233,147,32,.6)}
+.d13 .fi::after{content:'';position:absolute;right:-6px;top:-5px;width:20px;height:20px;border-radius:50%;background:radial-gradient(#fff,rgba(233,147,32,.8) 40%,transparent 70%)}
+.d13 canvas{position:absolute;left:0;top:-40px;width:100%;height:90px;pointer-events:none}
+.d13 .row{display:flex;justify-content:space-between;margin-top:18px}
+/* 14 word chips */
+.d14 .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;direction:rtl;max-width:290px}
+.d14 .chips span{font:600 13px 'Tajawal';padding:5px 10px;border-radius:99px;background:rgba(125,167,166,.14);border:1px solid rgba(125,167,166,.3);animation:chip .35s cubic-bezier(.3,1.6,.5,1)}
+.d14 .chips span:last-child{background:var(--o);color:#1a0e02;border-color:var(--o)}
+@keyframes chip{from{transform:scale(.3);opacity:0}}
+.d14 .row{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between}
+/* 15 spectrogram */
+.d15 canvas{width:100%;height:120px;border-radius:12px}
+.d15 .tag{position:absolute;top:30px;right:10px;background:rgba(0,0,0,.6);padding:4px 9px;border-radius:99px}
+/* 16 editorial */
+.d16 .ed{width:100%}
+.d16 .ed .n{font:300 64px/1 'Amiri',serif;letter-spacing:-.02em}
+.d16 .ed .n sup{font-size:22px;color:var(--o)}
+.d16 .ed .hl{height:1px;background:rgba(255,255,255,.15);margin:10px 0 8px;position:relative}
+.d16 .ed .hl i{position:absolute;left:0;top:-1px;height:3px;background:var(--o)}
+.d16 .ed .row{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+/* 17 radial wave */
+.d17 canvas{width:150px;height:150px}
+.d17 .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.d17 .c b{font-size:20px}
+/* 18 battery */
+.d18 .bat{display:flex;gap:4px;padding:6px;border:2px solid rgba(238,243,242,.4);border-radius:12px;position:relative}
+.d18 .bat::after{content:'';position:absolute;right:-8px;top:50%;width:5px;height:16px;margin-top:-8px;border-radius:0 3px 3px 0;background:rgba(238,243,242,.4)}
+.d18 .bat i{width:18px;height:46px;border-radius:4px;background:rgba(255,255,255,.06)}
+.d18 .bat i.on{background:linear-gradient(var(--o),var(--o2))}
+.d18 .bat i.blink{animation:bl .5s steps(1) infinite;background:var(--o)}
+@keyframes bl{50%{opacity:.25}}
+.d18 .row{position:absolute;bottom:2px;left:0;right:0;display:flex;justify-content:space-between}
+/* 19 film */
+.d19 .film{width:100%;height:76px;overflow:hidden;position:relative;border-radius:8px;background:#0b1518}
+.d19 .strip{position:absolute;top:0;bottom:0;display:flex;gap:4px;padding:12px 0;animation:roll 2.4s linear infinite}
+.d19 .strip i{width:62px;border-radius:4px;background:linear-gradient(160deg,#2c4c53,#152a30);flex:none;position:relative}
+.d19 .strip i::after{content:'';position:absolute;left:8px;right:8px;bottom:6px;height:5px;border-radius:3px;background:rgba(233,147,32,.7)}
+.d19 .film::before,.d19 .film::after{content:'';position:absolute;left:0;right:0;height:7px;z-index:2;background:repeating-linear-gradient(90deg,transparent 0 6px,#2a3d42 6px 12px)}
+.d19 .film::before{top:2px}.d19 .film::after{bottom:2px}
+@keyframes roll{to{transform:translateX(-66px)}}
+.d19 .hd{position:absolute;top:0;bottom:0;width:2px;left:50%;background:var(--o);z-index:3;box-shadow:0 0 10px var(--o)}
+.d19 .row{position:absolute;bottom:2px;left:0;right:0;display:flex;justify-content:space-between}
+/* 20 live transcript */
+.d20 .wrap{width:100%;display:flex;gap:14px;align-items:center}
+.d20 .mic{width:62px;height:62px;border-radius:50%;flex:none;position:relative;background:var(--o);display:flex;align-items:center;justify-content:center}
+.d20 .mic::before,.d20 .mic::after{content:'';position:absolute;inset:-8px;border-radius:50%;border:2px solid var(--o);animation:pl 1.4s ease-out infinite;opacity:0}
+.d20 .mic::after{animation-delay:.7s}
+@keyframes pl{0%{transform:scale(.8);opacity:.8}100%{transform:scale(1.5);opacity:0}}
+.d20 .mic svg{width:28px;height:28px;stroke:#1a0e02;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.d20 .lines{flex:1;height:86px;overflow:hidden;direction:rtl;font:600 15px/28px 'Tajawal';-webkit-mask:linear-gradient(transparent,#000 35%);mask:linear-gradient(transparent,#000 35%)}
+.d20 .lines div{animation:up .4s ease-out}
+.d20 .lines div:last-child{color:var(--o)}
+@keyframes up{from{transform:translateY(14px);opacity:0}}
+.d20 .row{position:absolute;bottom:2px;left:0;right:0;display:flex;justify-content:space-between}
+.pick{margin:22px 0 0;color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+<h1>Caption progress · 20 designs</h1>
+<p class="sub">Each one runs the same fake progress (0 to 100% over 9 seconds) so you can compare. Tell me the number you like.</p>
+<div class="grid" id="g"></div>
+<p class="pick">All 20 use the app's orange and teal. Icons are from Tabler.</p>
+<script>
+const MIC = '<svg viewBox="0 0 24 24"><path d="M9 2m0 3a3 3 0 0 1 3 -3h0a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3h0a3 3 0 0 1 -3 -3z"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M8 21l8 0"/><path d="M12 17l0 4"/></svg>';
+const WORDS = 'هلا والله يا جماعة اليوم بوريكم أحلى مكان كشتة في البر قريب من الخيران'.split(' ');
+const STAGES = [[0, 'Starting the AI'], [.12, 'Listening to the video'], [.75, 'Writing the captions'], [.97, 'Done']];
+const stage = p => STAGES.filter(s => p >= s[0]).pop()[1];
+const fmt = s => { s = Math.floor(s); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const D = [];
+const add = (name, html, upd, init) => D.push({name, html, upd, init});
+const $ = (el, q) => el.querySelector(q);
+
+add('Ring', `<div class="ring"><svg width="110" height="110"><circle cx="55" cy="55" r="48" stroke="rgba(255,255,255,.08)" stroke-width="7" fill="none"/><circle class="a" cx="55" cy="55" r="48" stroke="url(#gr1)" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="301.6"/><defs><linearGradient id="gr1"><stop offset="0" stop-color="#BD3F16"/><stop offset="1" stop-color="#E99320"/></linearGradient></defs></svg><div class="in"><b class="pc">0%</b><span class="tm">00:00</span></div></div><div class="lbl" style="position:absolute;bottom:0"></div>`,
+  (el, p, s) => { $(el, '.a').style.strokeDashoffset = 301.6 * (1 - p); $(el, 'b').textContent = Math.round(p * 100) + '%'; $(el, '.tm').textContent = fmt(s); $(el, '.lbl').textContent = stage(p); });
+
+add('Sound bars', `<div class="wrap"><div class="bars">${'<i></i>'.repeat(36)}</div><div class="row"><span class="lbl"></span><span class="tm"></span></div></div>`,
+  (el, p, s, t) => { el.querySelectorAll('.bars i').forEach((b, i) => { const on = i / 36 < p, h = 18 + Math.abs(Math.sin(i * .9 + t * 6)) * 50 * (on ? 1 : .5); b.style.height = h + 'px'; b.style.background = on ? `linear-gradient(#E99320,#BD3F16)` : 'rgba(255,255,255,.12)'; }); $(el, '.lbl').textContent = stage(p); $(el, '.tm').textContent = Math.round(p * 100) + '% · ' + fmt(s); });
+
+add('Typewriter', `<div class="wrap"><div class="cap"></div><div class="hair"><i></i></div><div class="row"><span class="lbl"></span><span class="tm"></span></div></div>`,
+  (el, p, s) => { const all = WORDS.slice(0, 6).join(' '), n = Math.floor(Math.max(0, (p - .12) / .85) * all.length); $(el, '.cap').textContent = p < .12 ? '' : all.slice(0, n); $(el, '.hair i').style.width = p * 100 + '%'; $(el, '.lbl').textContent = stage(p); $(el, '.tm').textContent = Math.round(p * 100) + '% · ' + fmt(s); });
+
+add('Big number', `<div class="big"><span class="pc">0</span><small>%</small></div><div class="meta"><span class="lbl"></span><span class="tm"></span></div>`,
+  (el, p, s) => { $(el, '.pc').textContent = Math.round(p * 100); $(el, '.lbl').textContent = stage(p); $(el, '.tm').textContent = fmt(s); });
+
+add('Liquid pill', `<div class="pill"><div class="liq"></div><div class="tx"><b class="lbl"></b><span class="pc"></span></div></div><span class="tm" style="position:absolute;bottom:4px"></span>`,
+  (el, p, s) => { $(el, '.liq').style.width = p * 100 + '%'; $(el, '.lbl').textContent = stage(p); $(el, '.pc').textContent = Math.round(p * 100) + '%'; $(el, '.tm').textContent = fmt(s); });
+
+add('Steps', `<div class="steps">${['Load AI', 'Listen', 'Write', 'Done'].map(x => `<div class="st"><i><b></b></i><span>${x}</span></div>`).join('')}</div><div class="foot"><span class="lbl"></span><span class="tm"></span></div>`,
+  (el, p, s) => { const R = [[0, .12], [.12, .75], [.75, .97], [.97, 1]]; el.querySelectorAll('.st').forEach((x, i) => { const k = Math.max(0, Math.min(1, (p - R[i][0]) / (R[i][1] - R[i][0]))); x.querySelector('b').style.width = k * 100 + '%'; x.className = 'st' + (k >= 1 ? ' ok' : k > 0 ? ' on' : ''); }); $(el, '.lbl').textContent = Math.round(p * 100) + '%'; $(el, '.tm').textContent = fmt(s); });
+
+add('Scanner', `<canvas width="600" height="220"></canvas><div class="foot"><span class="lbl"></span><span class="tm"></span></div>`,
+  (el, p, s, t) => { const c = $(el, 'canvas'), x = c.getContext('2d'), W = 600, H = 220; x.clearRect(0, 0, W, H); for(let i = 0; i < 120; i++){ const X = i * 5, h = (Math.sin(i * .37) * .5 + .5) * (Math.sin(i * .11 + 1) * .5 + .5) * 150 + 8, done = X / W < p; x.fillStyle = done ? '#E99320' : 'rgba(125,167,166,.35)'; x.fillRect(X, H / 2 - h / 2, 3, h); } const sx = p * W; const g = x.createLinearGradient(sx - 60, 0, sx, 0); g.addColorStop(0, 'rgba(233,147,32,0)'); g.addColorStop(1, 'rgba(233,147,32,.35)'); x.fillStyle = g; x.fillRect(sx - 60, 0, 60, H); x.fillStyle = '#fff'; x.fillRect(sx, 0, 3, H); $(el, '.lbl').textContent = stage(p); $(el, '.tm').textContent = Math.round(p * 100) + '% · ' + fmt(s); });
+
+add('Orbit', `<div class="orb">${'<i></i>'.repeat(8)}<div class="core pc"></div></div><div class="side2 lbl"></div><div class="side tm"></div>`,
+  (el, p, s, t) => { el.querySelectorAll('.orb i').forEach((d, i) => { const a = t * 2.4 + i * Math.PI / 4, r = 50; d.style.transform = `translate(${Math.cos(a) * r}px,${Math.sin(a) * r}px) scale(${.5 + .5 * (i / 8 < p ? 1 : .4)})`; d.style.opacity = i / 8 < p ? 1 : .25; }); $(el, '.core').textContent = Math.round(p * 100) + '%'; $(el, '.lbl').textContent = stage(p); $(el, '.tm').textContent = fmt(s); });
+
+add('Mini timeline', `<div class="wrap"><div class="tl"><div class="clip"></div><div class="caps"></div><div class="ph"></div></div><div class="row"><span class="lbl"></span><span class="tm"></span></div></div>`,
+  (el, p, s) => { const n = Math.floor(Math.max(0, p - .12) / .85 * 6), box = $(el, '.caps'); if(box.children.length !== n){ if(n < box.children.length) box.innerHTML = ''; while(box.children.length < n){ const i = box.children.length, d = document.createElement('div'); d.className = 'cb'; d.style.left = (i * 16.6 + .5) + '%'; d.style.width = '15.5%'; d.textContent = WORDS.slice(i * 2, i * 2 + 2).join(' '); box.append(d); } } $(el, '.ph').style.left = p * 100 + '%'; $(el, '.lbl').textContent = stage(p); $(el, '.tm').textContent = Math.round(p * 100) + '% · ' + fmt(s); });
+
+add('Radar', `<div class="rad"><div class="sw"></div><div class="c pc"></div></div><span class="lbl l"></span><span class="tm r"></span>`,
+  (el, p, s) => { $(el, '.c').textContent = Math.round(p * 100) + '%'; $(el, '.lbl').textContent = stage(p); $(el, '.tm').textContent = fmt(s); });
+
+add('Pixel grid', `<div class="px">${'<i></i>'.repeat(100)}</div><div class="row"><span class="lbl"></span><span class="tm"></span></div>`,
+  (el, p, s) => { const n = Math.floor(p * 100); el.querySelectorAll('.px i').forEach((d, i) => d.className = i < n ? 'on' : i === n ? 'hot' : ''); $(el, '.lbl').textContent = stage(p); $(el, '.tm').textContent = n + '% · ' + fmt(s); });
+
+add('Split flap', `<div class="fl"><span></span><span></span><em>:</em><span></span><span></span></div><div class="row"><span class="lbl"></span><span class="tm pc"></span></div>`,
+  (el, p, s) => { const f = fmt(s).replace(':', ''); el.querySelectorAll('.fl span').forEach((x, i) => x.textContent = f[i]); $(el, '.lbl').textContent = stage(p); $(el, '.tm').textContent = Math.round(p * 100) + '%'; });
+
+add('Glow + sparks', `<div class="wrap"><canvas width="600" height="180"></canvas><div class="tr"><div class="fi"></div></div><div class="row"><span class="lbl"></span><span class="tm"></span></div></div>`,
+  (el, p, s, t, st) => { const c = $(el, 'canvas'), x = c.getContext('2d'); st.ps = st.ps || []; const ex = p * 600; if(p < .99) for(let k = 0; k < 2; k++) st.ps.push({x:ex, y:90, vx:-Math.random() * 3 - .5, vy:(Math.random() - .5) * 3, l:1}); x.clearRect(0, 0, 600, 180); st.ps = st.ps.filter(q => (q.l -= .03) > 0); st.ps.forEach(q => { q.x += q.vx; q.y += q.vy; x.fillStyle = `rgba(233,147,32,${q.l})`; x.beginPath(); x.arc(q.x, q.y, 3 * q.l, 0, 7); x.fill(); }); $(el, '.fi').style.width = p * 100 + '%'; $(el, '.lbl').textContent = stage(p); $(el, '.tm').textContent = Math.round(p * 100) + '% · ' + fmt(s); });
+
+add('Word chips', `<div class="chips"></div><div class="row"><span class="lbl"></span><span class="tm"></span></div>`,
+  (el, p, s) => { const n = Math.floor(Math.max(0, p - .12) / .85 * WORDS.length), b = $(el, '.chips'); if(n < b.children.length) b.innerHTML = ''; while(b.children.length < Math.min(n, WORDS.length)){ const d = document.createElement('span'); d.textContent = WORDS[b.children.length]; b.append(d); } $(el, '.lbl').textContent = stage(p); $(el, '.tm').textContent = Math.round(p * 100) + '% · ' + fmt(s); });
+
+add('Spectrogram', `<canvas width="300" height="120"></canvas><span class="tag tm"></span><span class="lbl" style="position:absolute;bottom:2px;left:4px"></span>`,
+  (el, p, s, t, st) => { const c = $(el, 'canvas'), x = c.getContext('2d'); x.drawImage(c, -2, 0); for(let y = 0; y < 120; y += 4){ const v = Math.max(0, Math.sin(y * .08 + t * 3) * Math.sin(t * 1.7 + y * .02) + Math.random() * .35) * (p < .97 ? 1 : .1); const h = 30 - v * 30; x.fillStyle = `hsl(${h},85%,${10 + v * 50}%)`; x.fillRect(298, y, 2, 4); } $(el, '.tag').textContent = Math.round(p * 100) + '% · ' + fmt(s); $(el, '.lbl').textContent = stage(p); });
+
+add('Editorial', `<div class="ed"><div class="n"><span class="pc"></span><sup>%</sup></div><div class="hl"><i></i></div><div class="row"><span class="lbl"></span><span class="tm"></span></div></div>`,
+  (el, p, s) => { $(el, '.pc').textContent = Math.round(p * 100); $(el, '.hl i').style.width = p * 100 + '%'; $(el, '.lbl').textContent = stage(p); $(el, '.tm').textContent = fmt(s); });
+
+add('Radial wave', `<canvas width="300" height="300"></canvas><div class="c"><b class="pc"></b><span class="tm"></span></div><span class="lbl" style="position:absolute;bottom:0;left:4px"></span>`,
+  (el, p, s, t) => { const c = $(el, 'canvas'), x = c.getContext('2d'); x.clearRect(0, 0, 300, 300); for(let i = 0; i < 72; i++){ const a = i / 72 * Math.PI * 2 - Math.PI / 2, on = i / 72 < p, l = 14 + (on ? Math.abs(Math.sin(i * .7 + t * 5)) * 28 : 4); x.strokeStyle = on ? '#E99320' : 'rgba(125,167,166,.3)'; x.lineWidth = 4; x.lineCap = 'round'; x.beginPath(); x.moveTo(150 + Math.cos(a) * 82, 150 + Math.sin(a) * 82); x.lineTo(150 + Math.cos(a) * (82 + l), 150 + Math.sin(a) * (82 + l)); x.stroke(); } $(el, 'b').textContent = Math.round(p * 100) + '%'; $(el, '.tm').textContent = fmt(s); $(el, '.lbl').textContent = stage(p); });
+
+add('Battery', `<div class="bat">${'<i></i>'.repeat(10)}</div><div class="row"><span class="lbl"></span><span class="tm"></span></div>`,
+  (el, p, s) => { const n = p * 10; el.querySelectorAll('.bat i').forEach((d, i) => d.className = i + 1 <= n ? 'on' : i < n + 1 && p < 1 ? 'blink' : ''); $(el, '.lbl').textContent = stage(p); $(el, '.tm').textContent = Math.round(p * 100) + '% · ' + fmt(s); });
+
+add('Film strip', `<div class="film"><div class="strip">${'<i></i>'.repeat(12)}</div><div class="hd"></div></div><div class="row"><span class="lbl"></span><span class="tm"></span></div>`,
+  (el, p, s) => { $(el, '.lbl').textContent = stage(p); $(el, '.tm').textContent = Math.round(p * 100) + '% · ' + fmt(s); });
+
+add('Live transcript', `<div class="wrap"><div class="mic">${MIC}</div><div class="lines"></div></div><div class="row"><span class="lbl"></span><span class="tm"></span></div>`,
+  (el, p, s) => { const n = Math.floor(Math.max(0, p - .12) / .85 * 5), b = $(el, '.lines'); if(n < b.children.length) b.innerHTML = ''; while(b.children.length < n){ const i = b.children.length, d = document.createElement('div'); d.textContent = WORDS.slice(i * 3, i * 3 + 3).join(' '); b.append(d); } $(el, '.lbl').textContent = stage(p); $(el, '.tm').textContent = Math.round(p * 100) + '% · ' + fmt(s); });
+
+const g = document.getElementById('g');
+const cards = D.map((d, i) => { const c = document.createElement('div'); c.className = 'card d' + (i + 1); c.innerHTML = `<span class="no">${i + 1}</span><span class="nm">${d.name}</span><div class="stage">${d.html}</div>`; g.append(c); return {el:c, d, st:{}}; });
+const T = 9, t0 = performance.now();
+(function loop(now){ const t = Math.max(0, (now - t0) / 1000), k = (t % (T + 1.5)), p = Math.min(1, Math.pow(Math.min(k, T) / T, .9)), s = Math.min(k, T) * 2.3; cards.forEach(c => c.d.upd(c.el, p, s, t, c.st)); requestAnimationFrame(loop); })(t0);
+</script>
+</body>
+</html>

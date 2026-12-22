@@ -28,13 +28,17 @@ export async function putMedia(file){
     let h = 2166136261; for(let i = 0; i < key.length; i++){ h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
     const id = 'm_' + (h >>> 0).toString(36) + '_' + file.size.toString(36);
     const has = await tx('media', 'readonly', s => req(s.getKey(id))).catch(() => null);
-    if(!has) await tx('media', 'readwrite', s => req(s.put({id, key, name:file.name, type:file.type, size:file.size, blob:file})));
+    if(!has){ const rec = blob => ({id, key, name:file.name, type:file.type, size:file.size, blob});
+      // سفاري أحياناً يرفض يحفظ الملف مثل ما هو، فنجرب نسخة ثانية منه، وآخر شي نحفظه كبيانات
+      try{ await tx('media', 'readwrite', s => req(s.put(rec(file)))); }
+      catch(e){ try{ await tx('media', 'readwrite', s => req(s.put(rec(new Blob([file], {type:file.type}))))); }
+        catch(e2){ const buf = await file.arrayBuffer(); await tx('media', 'readwrite', s => req(s.put({...rec(null), buf}))); } } }
     return id;
   })();
   seen.set(key, p); p.catch(() => seen.delete(key));
   return p;
 }
-export async function getMedia(id){ const m = await tx('media', 'readonly', s => req(s.get(id))); if(!m) return null; const b = m.blob; return b instanceof File ? b : new File([b], m.name || id, {type:m.type || b.type}); }
+export async function getMedia(id){ const m = await tx('media', 'readonly', s => req(s.get(id))); if(!m) return null; const b = m.blob || new Blob([m.buf], {type:m.type || ''}); return b instanceof File ? b : new File([b], m.name || id, {type:m.type || b.type}); }
 
 export async function saveProject(rec){ rec.updated = Date.now(); await tx('proj', 'readwrite', s => req(s.put(rec))); return rec; }
 export async function getProject(id){ return tx('proj', 'readonly', s => req(s.get(id))); }

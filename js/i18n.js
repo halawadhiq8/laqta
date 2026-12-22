@@ -5,6 +5,7 @@
   const LANG = localStorage.getItem('lq-lang') === 'ar' ? 'ar' : 'en';
   window.LQ_LANG = LANG;
   const D = Object.assign({
+  "الكلمات (فاصلة بينها)": "Words (comma between)", "الأيقونة": "Icon",
   "الصوت شغال": "Sound on", "الصوت مطفي": "Sound off", "انشال صوت هالموشن": "Sound removed from this motion", "رجع صوت هالموشن": "Sound back on for this motion",
   "نسخ ستايل": "Style copy", "كل رقم فيه ستايل كامل: كابشن وموشن وأصوات": "Each number is a full style: captions, motion and sounds", "كل الأرقام": "All numbers", "الكابشن": "Captions", "الموشن": "Motion", "الأصوات": "Sounds",
   "العنوان": "Title", "السطر الصغير": "Small line", "تحت العنوان": "Under the title", "فوق العنوان": "Above the title", "الكلمة": "Word", "الرقم": "Number", "تحت الرقم": "Under the number", "السطور (كل سطر بسطر)": "Lines (one per line)", "السطور (يسار | يمين)": "Rows (left | right)", "الحساب": "Account", "الأزرار (فاصلة بينها)": "Buttons (comma between)",

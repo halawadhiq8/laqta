@@ -4,9 +4,9 @@
 import {LOOKS, GROUPS, NOTES, lut as lookLut, process as gradePx} from './looks.js';
 import {BGS} from './bgs.js';
 import * as GAR from './garage.js';
-import {CS as CAPS100, CATS as CAPCATS, BY as CAPBY, drawCapX, presetCap} from './capstyles.js?v=54';
-import * as ST from './store.js?v=54';
-import {createPX, createLab, PXS, PXI, PALS, DIRS, SHAPES, NODIR, pxNew, GT, loadGT} from './pixel.js?v=54';
+import {CS as CAPS100, CATS as CAPCATS, BY as CAPBY, drawCapX, presetCap} from './capstyles.js?v=55';
+import * as ST from './store.js?v=55';
+import {createPX, createLab, PXS, PXI, PALS, DIRS, SHAPES, NODIR, pxNew, GT, loadGT} from './pixel.js?v=55';
 const G = window.MontajiGFX;
 // بدون إيموجي نهائياً: أي نص ينرسم بالكانفس (موشن، كابشن، نصوص المستخدم) ينشال منه الإيموجي
 const EMO = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u20E3\u200D]/gu;
@@ -196,6 +196,7 @@ export function createEditor(root, opts){
   root.innerHTML = `
     <div class="ed-top"><button data-a="exit" aria-label="إغلاق">${ic('x')}</button><b class="ed-title"></b><span class="sp"></span><button data-a="save" class="sv">${ic('dl')}<span>تصدير</span></button></div>
     <div class="ed-stage"><div class="ed-under"></div><canvas id="cv"></canvas><div class="ed-empty"><button data-e="add">${ic('plus')}<span>أضف فيديو أو صورة</span></button><button data-e="bg">${ic('bg')}<span>خلفيات جاهزة</span></button></div><span class="ed-hint" hidden></span><div class="ed-dbg" translate="no" hidden></div></div>
+    <div class="ed-scrub" dir="ltr"><span class="sc-a">00:00.0</span><div class="sc-tr"><i class="sc-f"></i><b class="sc-k"></b></div><span class="sc-b">00:00.0</span></div>
     <div class="ed-bar" dir="ltr"><div class="eb-l"><button data-a="undo" class="ic" aria-label="تراجع" disabled>${ic('undo')}</button></div><button class="pl" aria-label="تشغيل">${ic('play')}</button><div class="eb-r"><span class="eb-t"><b class="tm">00:00.0</b> / <span class="du">00:00.0</span></span><button data-a="full" class="ic" aria-label="ملء الشاشة">${ic('full')}</button></div></div>
     <div class="ed-tlw"><div class="ed-tl" dir="ltr"><div class="ed-ruler"></div><div class="ed-track"></div><div class="ed-lane" data-lane="v"></div><div class="ed-lane" data-lane="a"></div></div><i class="ed-head"></i></div>
     <div class="ed-panel" hidden></div>
@@ -458,9 +459,18 @@ export function createEditor(root, opts){
   addEventListener('error', e => lqErr('js', e.error || e.message)); addEventListener('unhandledrejection', e => lqErr('promise', e.reason));
   function dbg(){ const el = root.querySelector('.ed-dbg'); if(!dbgOn){ if(el) el.hidden = true; return; } const n = performance.now(); if(n - dbgLast < 200) return; dbgLast = n;
     const c = P.clips[ci], s = c && SRC[c.s], v = s && s.kind === 'vid' ? s.el : null;
-    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v54${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
+    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v55${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
   let raf = 0, lastAR = 0; /* وقت التوقف: الموشن والتأثيرات ترسم ١١ مرة بالثانية بدل ٦٠، عشان الجهاز يرتاح */ function loop(now){ raf = requestAnimationFrame(loop); dbgFr++; if(root.hidden && !exporting) return; try{ step(now); }catch(e){ lqErr('step', e); } try{ if(playing || dirtyF || (anim() && now - lastAR > 90)){ if(!playing) lastAR = now; dirtyF = false; render(); } }catch(e){ lqErr('render', e); } try{ if(playing) syncUI(); }catch(e){ lqErr('ui', e); } dbg(); }
   raf = requestAnimationFrame(loop);
+
+  // خط الوقت بالشاشة الكاملة: تسحبه والصورة تمشي معاك على طول
+  const scEl = root.querySelector('.ed-scrub'), scTr = scEl.querySelector('.sc-tr'); let scDrag = false, scWas = false, scT = 0;
+  function scrubUI(){ if(!root.classList.contains('fs')) return; const T0 = total() || 1; scEl.style.setProperty('--q', (clamp(t / T0, 0, 1) * 100).toFixed(3) + '%'); scEl.querySelector('.sc-a').textContent = fmt(t); scEl.querySelector('.sc-b').textContent = fmt(total()); }
+  const scAt = e => { const r = scTr.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * total(); };
+  scEl.addEventListener('pointerdown', e => { if(!P.clips.length) return; e.preventDefault(); scDrag = true; scEl.classList.add('on'); scWas = playing; if(playing) pause(); scEl.setPointerCapture(e.pointerId); seek(scAt(e)); scrubUI(); });
+  scEl.addEventListener('pointermove', e => { if(!scDrag) return; const v = scAt(e); scT = v; t = v; scrubUI(); cancelAnimationFrame(scEl._r); scEl._r = requestAnimationFrame(() => seek(scT)); });
+  const scEnd = () => { if(!scDrag) return; scDrag = false; scEl.classList.remove('on'); seek(t); if(scWas) play(); };
+  scEl.addEventListener('pointerup', scEnd); scEl.addEventListener('pointercancel', scEnd);
 
   // ---------- الكابشن ----------
   function drawCap(c2, g, lt, W, H, Uu){ c2.save(); c2.translate(W / 2, P.cap.y * H); c2.scale(Uu, Uu); try{ drawCapX(c2, g, lt, P.cap); }catch(e){ lqErr('cap', e); } c2.restore(); }
@@ -517,7 +527,7 @@ export function createEditor(root, opts){
       const audio = capAudio(only); if(!audio){ asrEnd(); say('الفيديو ما فيه صوت أقدر أسمعه'); return; }
       const segs = speechSegs(audio); if(!segs.length){ asrEnd(); say('ما سمعت كلام واضح بالفيديو'); return; }
       AP.segs = segs.map(g => g.audio.length / 16000); AP.tot = AP.segs.reduce((a, b) => a + b, 0) || 1; AP.stage = 'load';
-      if(!asrW) asrW = new Worker(new URL('./asr-worker.js?v=54', import.meta.url), {type:'module'});
+      if(!asrW) asrW = new Worker(new URL('./asr-worker.js?v=55', import.meta.url), {type:'module'});
       const dl = {};
       asrW.onmessage = ({data:m}) => {
         if(m.t === 'dl'){ dl[m.file] = [m.loaded, m.total]; let a = 0, b = 0; for(const k in dl){ a += dl[k][0]; b += dl[k][1]; } AP.stage = 'dl'; AP.hadDl = true; AP.dl = a / Math.max(b, 1); }
@@ -564,7 +574,7 @@ export function createEditor(root, opts){
     if(!P.music && !P.sfx.length) laneA.innerHTML = `<button class="ed-add" data-go="sfx" style="left:${half}px;width:${addW}px">${ic('plus')}<span>إضافة صوت</span></button>`;
     $('.du').textContent = fmt(T0); syncUI(); }
   tl.addEventListener('click', e => { if(e.target.closest('[data-plus]')){ addEnd = true; return $('#fMedia').click(); } const b = e.target.closest('[data-go]'); if(!b) return; const t0 = tools.querySelector(`[data-t="${b.dataset.go}"]`); if(t0 && !t0.classList.contains('on')) t0.click(); });
-  function syncUI(){ $('.tm').textContent = fmt(t); $('.pl').innerHTML = ic(playing ? 'pause' : 'play'); if(!tlUser && P.mode === 'video'){ tl.scrollLeft = t * pps; tlSet = tl.scrollLeft; } }
+  function syncUI(){ $('.tm').textContent = fmt(t); scrubUI(); $('.pl').innerHTML = ic(playing ? 'pause' : 'play'); if(!tlUser && P.mode === 'video'){ tl.scrollLeft = t * pps; tlSet = tl.scrollLeft; } }
   tl.addEventListener('scroll', () => { const mx = total() * pps; if(P.clips.length && tl.scrollLeft > mx + 1){ tl.scrollLeft = mx; } if(Math.abs(tl.scrollLeft - tlSet) < 1) return; tlUser = true; clearTimeout(tlUT); tlUT = setTimeout(() => tlUser = false, 200); if(playing) pause(); seek(tl.scrollLeft / pps); }, {passive:true});
   $('.pl').onclick = () => playing ? pause() : play();
   $('.eb-t').onclick = () => { const n = performance.now(); dbgN = n - dbgT < 600 ? dbgN + 1 : 1; dbgT = n; if(dbgN >= 5){ dbgN = 0; dbgOn = !dbgOn; localStorage.setItem('lq-debug', dbgOn ? '1' : '0'); say(dbgOn ? 'Debug on' : 'Debug off'); } };
@@ -1032,7 +1042,7 @@ export function createEditor(root, opts){
 
   // ---------- الشريط اللي فوق ----------
   $('.ed-top').onclick = $('.ed-bar').onclick = e => { const b = e.target.closest('[data-a]'); if(!b) return; const a = b.dataset.a;
-    if(a === 'full'){ const on = root.classList.toggle('fs'); b.innerHTML = ic(on ? 'shrink' : 'full'); return setTimeout(layout, 30); }
+    if(a === 'full'){ const on = root.classList.toggle('fs'); b.innerHTML = ic(on ? 'shrink' : 'full'); scrubUI(); return setTimeout(layout, 30); }
     if(a === 'undo') undo(); else if(a === 'exit') opts.onExit && opts.onExit(); else if(a === 'save') P.mode === 'photo' ? exportPhoto() : exportVid(); };
   let sT = 0; function say(m){ clearTimeout(sT); hint.textContent = m; hint.hidden = !m; if(m && m !== 'الأصل') sT = setTimeout(() => hint.hidden = true, 2600); }
 

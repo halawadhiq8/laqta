@@ -531,7 +531,7 @@ input[type=range]::-moz-range-track{height:4px;background:var(--c3)}
   .ed-tools button{flex:1 0 auto;min-width:54px;height:76px;padding:0 4px;font-size:11.5px}
   .ed-chips:not(.sm){flex-wrap:wrap;overflow:visible}
   .ed-grid.bgs{grid-template-columns:repeat(3,1fr)}
-  .ed.fs .ed-bar{grid-column:1/-1}
+  .ed.fs .ed-bar,.ed.fs .ed-scrub{grid-column:1/-1}
   .ed.wide .ed-stage,.ed.wide .ed-bar{grid-column:1/-1}
   .ed.wide .ed-panel{grid-area:5/1/6/-1;width:auto;height:36dvh;margin:var(--g) var(--g) 0}
   .ed.wide .cg{display:grid;grid-template-columns:1fr 1fr;column-gap:36px}
@@ -558,7 +558,7 @@ input[type=range]::-moz-range-track{height:4px;background:var(--c3)}
   .ed[data-mode="photo"] .ed-stage{grid-area:2/1/5/2}
   .ed[data-mode="photo"] .ed-panel{grid-area:2/2/5/3}
   .ed-grid.bgs{grid-template-columns:repeat(3,1fr)}
-  .ed.fs .ed-bar{grid-column:1/-1}
+  .ed.fs .ed-bar,.ed.fs .ed-scrub{grid-column:1/-1}
 }
 
 /* ---- الصفحة الرئيسية على الآيباد ---- */
@@ -775,3 +775,14 @@ html:not(.lq-en) .hp-go svg{transform:scaleX(-1)}
 .sc-packs i{font-style:normal}
 .sc-no{margin-inline-start:auto;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font:800 20px Rubik,system-ui,sans-serif;color:#1a0e02;background:linear-gradient(140deg,#E99320,#BD3F16)}
 .sc-tabs{margin-top:4px}.sc-tabs button{flex:1;justify-content:center}
+/* v55: خط الوقت بالشاشة الكاملة */
+.ed-scrub{display:none}
+.ed.fs .ed-scrub{display:flex;align-items:center;gap:12px;padding:6px 18px 0;touch-action:none;user-select:none;-webkit-user-select:none;--q:0%}
+.ed-scrub span{font:600 12px/1 Rubik,system-ui,sans-serif;color:rgba(238,243,242,.75);font-variant-numeric:tabular-nums;min-width:52px}
+.ed-scrub .sc-b{text-align:right}
+.ed-scrub .sc-tr{position:relative;flex:1;height:44px;cursor:pointer}
+.ed-scrub .sc-tr::before{content:"";position:absolute;left:0;right:0;top:50%;height:5px;margin-top:-2.5px;border-radius:3px;background:rgba(255,255,255,.18)}
+.ed-scrub .sc-f{position:absolute;left:0;top:50%;height:5px;margin-top:-2.5px;width:var(--q);border-radius:3px;background:linear-gradient(90deg,#E99320,#1FA3A8)}
+.ed-scrub .sc-k{position:absolute;top:50%;left:var(--q);width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.45);transition:transform .15s}
+.ed-scrub.on .sc-k{transform:scale(1.35)}
+.ed-scrub.on .sc-f,.ed-scrub.on .sc-tr::before{height:8px;margin-top:-4px}

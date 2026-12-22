@@ -1,8 +1,8 @@
 /* لقطة — الصفحة الرئيسية: تختار الفيديو وتفتح المحرر */
-import {createEditor, ic, LIB, SFX_COUNT} from './editor.js?v=49';
+import {createEditor, ic, LIB, SFX_COUNT} from './editor.js?v=50';
 { const v = document.getElementById('ver'); if (v) v.textContent = 'v' + (new URL(import.meta.url).searchParams.get('v') || ''); }
 import {LOOKS} from './looks.js';
-import * as ST from './store.js?v=49';
+import * as ST from './store.js?v=50';
 
 const G = window.MontajiGFX, $ = s => document.querySelector(s);
 window.__laqtaOK = true;
@@ -24,9 +24,11 @@ function when(ms){ const d = new Date(ms), n = new Date(), L = window.LQ_LANG ==
   const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), k = (day(n) - day(d)) / 864e5;
   return k < 1 ? window.lqT('اليوم') + ' · ' + hm : k < 2 ? window.lqT('أمس') + ' · ' + hm : d.toLocaleDateString(L, {day:'numeric', month:'short'}); }
 let PJ = [], pjSel = null;
-async function pjCount(){ PJ = await ST.listProjects().catch(() => []); $('#pjN').textContent = PJ.length; $('#openProj').classList.toggle('has', PJ.length > 0); return PJ; }
+async function pjCount(){ PJ = await ST.listProjects().catch(() => []); $('#openProj').classList.toggle('has', PJ.length > 0);
+  const st = [...document.querySelectorAll('#pjStack i')], th = PJ.filter(p => p.th).slice(0, 3).reverse(); st.forEach((el, i) => { const p = th[i - (3 - th.length)]; el.style.backgroundImage = p ? `url(${p.th})` : ''; el.classList.toggle('on', !!p); });
+  $('#pjSub').textContent = PJ.length ? PJ.length + ' ' + window.lqT('محفوظ') + ' · ' + window.lqT('آخر تعديل') + ' ' + when(PJ[0].updated).toLowerCase() : window.lqT('ابدأ أول مشروع'); return PJ; }
 async function pjRender(){ await pjCount(); $('#pjCnt').textContent = PJ.length ? PJ.length + ' ' + window.lqT('محفوظ') : '';
-  $('#pjGrid').innerHTML = `<button class="pj-new" data-new>${'<span>' + PLUS + '</span>'}<b>${window.lqT('مشروع جديد')}</b></button>` + PJ.map(p => `<div class="pj-card" data-id="${p.id}"><button class="pj-th" data-open="${p.id}" style="${p.th ? `background-image:url(${p.th})` : ''}"><span class="pj-dur">${mmss(p.dur)}</span></button><div class="pj-meta"><div><b>${esc(p.name)}</b><span>${when(p.updated)}</span></div><button class="pj-dots" data-menu="${p.id}" aria-label="menu">${DOTS}</button></div></div>`).join(''); }
+  $('#pjGrid').innerHTML = `<button class="pj-new" data-new>${PLUS}<b>${window.lqT('مشروع جديد')}</b></button>` + PJ.map(p => `<div class="pj-row" data-id="${p.id}"><button class="pj-th" data-open="${p.id}" style="${p.th ? `background-image:url(${p.th})` : ''}"></button><button class="pj-meta" data-open="${p.id}"><b><bdi>${esc(p.name)}</bdi></b><span>${mmss(p.dur)} · ${when(p.updated)}</span></button><button class="pj-dots" data-menu="${p.id}" aria-label="menu">${DOTS}</button></div>`).join('') + (PJ.length ? '' : `<p class="pj-empty">${window.lqT('ما عندك مشاريع للحين')}</p>`); }
 async function showProjects(push = true){ home.hidden = true; pj.hidden = false; scrollTo(0, 0); if(push) history.pushState({pj:1}, '', '#projects'); await pjRender(); }
 function hideProjects(){ pj.hidden = true; home.hidden = false; }
 async function openProject(id){ pj.hidden = true; home.hidden = true; history.pushState({ed:1}, '', '#edit'); const ok = await ed.openProject(id); if(!ok){ alert(window.lqT('ما قدرت أفتح المشروع')); ed.close(); hideProjects(); } }

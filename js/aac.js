@@ -40,9 +40,9 @@ function track(v, trak){
   const es = kids(v, off, e + v.getUint32(e)).find(k => k.t === 'esds') || (() => { const w = kids(v, off, e + v.getUint32(e)).find(k => k.t === 'wave'); return w && kids(v, w.a, w.b).find(k => k.t === 'esds'); })();
   if(!es) return null; const cfg = asc(v, es.a, es.b); if(!cfg || !cfg.ch || cfg.ch > 7 || cfg.fi > 12) return null;
   const sz = pick(v, stbl, ['stsz']), sc = pick(v, stbl, ['stsc']), co = pick(v, stbl, ['stco']) || pick(v, stbl, ['co64']); if(!sz || !sc || !co) return null;
-  const fixed = v.getUint32(sz.a + 4), n = v.getUint32(sz.a + 8), sizes = new Uint32Array(n); for(let i = 0; i < n; i++) sizes[i] = fixed || v.getUint32(sz.a + 12 + i * 4);
-  const big = str(v, co.a - 4) === 'co64', nc = v.getUint32(co.a + 4), chunks = new Float64Array(nc); for(let i = 0; i < nc; i++) chunks[i] = big ? Number(v.getBigUint64(co.a + 8 + i * 8)) : v.getUint32(co.a + 8 + i * 4);
-  const ns = v.getUint32(sc.a + 4), runs = []; for(let i = 0; i < ns; i++) runs.push([v.getUint32(sc.a + 8 + i * 12) - 1, v.getUint32(sc.a + 12 + i * 12)]);
+  const fixed = v.getUint32(sz.a + 4), n = v.getUint32(sz.a + 8); if(!n || n > 2e6 || (!fixed && sz.a + 12 + n * 4 > sz.b)) return null; const sizes = new Uint32Array(n); for(let i = 0; i < n; i++) sizes[i] = fixed || v.getUint32(sz.a + 12 + i * 4);
+  const big = str(v, co.a - 4) === 'co64', nc = v.getUint32(co.a + 4); if(!nc || nc > 2e6 || co.a + 8 + nc * (big ? 8 : 4) > co.b) return null; const chunks = new Float64Array(nc); for(let i = 0; i < nc; i++) chunks[i] = big ? Number(v.getBigUint64(co.a + 8 + i * 8)) : v.getUint32(co.a + 8 + i * 4);
+  const ns = v.getUint32(sc.a + 4); if(!ns || sc.a + 8 + ns * 12 > sc.b) return null; const runs = []; for(let i = 0; i < ns; i++) runs.push([v.getUint32(sc.a + 8 + i * 12) - 1, v.getUint32(sc.a + 12 + i * 12)]);
   const per = new Uint32Array(nc); runs.forEach(([f, s], i) => { const end = i + 1 < runs.length ? runs[i + 1][0] : nc; for(let c = f; c < end; c++) per[c] = s; });
   return {cfg, sizes, chunks, per};
 }
@@ -56,9 +56,9 @@ export async function aacFromFile(f){
   for(let c = 0; c < T.chunks.length && si < T.sizes.length; c++){
     const k = T.per[c]; let len = 0; for(let j = 0; j < k && si + j < T.sizes.length; j++) len += T.sizes[si + j];
     const buf = new Uint8Array(await f.slice(T.chunks[c], T.chunks[c] + len).arrayBuffer()); let p = 0;
-    for(let j = 0; j < k && si < T.sizes.length; j++, si++){ const s = T.sizes[si], L = s + 7;
+    for(let j = 0; j < k && si < T.sizes.length; j++, si++){ const s = T.sizes[si], L = s + 7; if(L > 8191 || p + s > buf.length) return null;
       out[o] = 0xFF; out[o + 1] = 0xF1; out[o + 2] = ((ot - 1) << 6) | (fi << 2) | (ch >> 2); out[o + 3] = ((ch & 3) << 6) | (L >> 11); out[o + 4] = (L >> 3) & 255; out[o + 5] = ((L & 7) << 5) | 0x1F; out[o + 6] = 0xFC;
       out.set(buf.subarray(p, p + s), o + 7); o += L; p += s; }
   }
-  return out.buffer.slice(0, o);
+  return o ? out.buffer.slice(0, o) : null;
 }

@@ -4,7 +4,7 @@
 import {LOOKS, GROUPS, NOTES, lut as lookLut, process as gradePx} from './looks.js';
 import {BGS} from './bgs.js';
 import * as GAR from './garage.js';
-import {createPX, createLab, PXS, PXI, PALS, DIRS, SHAPES, NODIR, pxNew, GT, loadGT} from './pixel.js?v=46';
+import {createPX, createLab, PXS, PXI, PALS, DIRS, SHAPES, NODIR, pxNew, GT, loadGT} from './pixel.js?v=47';
 const G = window.MontajiGFX;
 // بدون إيموجي نهائياً: أي نص ينرسم بالكانفس (موشن، كابشن، نصوص المستخدم) ينشال منه الإيموجي
 const EMO = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u20E3\u200D]/gu;
@@ -324,8 +324,8 @@ export function createEditor(root, opts){
   // صوت الفيديو: أول شي نطلع الصوت بروحه من الملف (خفيف، الآيفون يقدر عليه حتى لو الفيديو كبير)، وإذا ما زبط نفك الملف كامل
   const decodeAB = ab => new Promise((ok, no) => { const p = actx.decodeAudioData(ab, ok, no); if(p && p.catch) p.catch(no); });
   async function vaDecode(so, file){ audio(); if(!actx){ so.buf = null; return; } so.adec = 1;
-    try{ const {aacFromFile} = await import('./aac.js?v=46'); const ab = await aacFromFile(file); if(ab && ab.byteLength > 64){ so.buf = await decodeAB(ab); so.adec = 2; dirtyF = true; return; } }catch(e){ lqErr('aac', e); }
-    try{ if(file.size > 700e6) throw new Error('too big ' + Math.round(file.size / 1e6) + 'MB'); so.buf = await decodeAB(await file.arrayBuffer()); so.adec = 2; }catch(e){ so.buf = null; so.adec = 3; lqErr('decode', e); } dirtyF = true; }
+    try{ const {aacFromFile} = await import('./aac.js?v=47'); const ab = await aacFromFile(file); if(ab && ab.byteLength > 64){ so.buf = await decodeAB(ab); so.adec = 2; dirtyF = true; return; } }catch(e){ lqErr('aac', e); }
+    try{ if(file.size > (IOS ? 150e6 : 700e6)) throw new Error('too big ' + Math.round(file.size / 1e6) + 'MB'); so.buf = await decodeAB(await file.arrayBuffer()); so.adec = 2; }catch(e){ so.buf = null; so.adec = 3; lqErr('decode', e); } dirtyF = true; }
   let va = null;
   function vaStop(){ if(va){ try{ va.s.stop(); }catch(e){} va = null; } }
   function vaStart(){ vaStop(); if(!playing || !actx || !P.clips.length) return; if(actx.state !== 'running') actx.resume().catch(() => {}); const c = P.clips[ci], so = SRC[c.s]; if(!so || !so.buf) return; const st = starts()[ci], off = c.in + Math.max(0, t - st) * c.sp; if(off >= Math.min(c.out, so.buf.duration)) return;
@@ -456,7 +456,7 @@ export function createEditor(root, opts){
   addEventListener('error', e => lqErr('js', e.error || e.message)); addEventListener('unhandledrejection', e => lqErr('promise', e.reason));
   function dbg(){ const el = root.querySelector('.ed-dbg'); if(!dbgOn){ if(el) el.hidden = true; return; } const n = performance.now(); if(n - dbgLast < 200) return; dbgLast = n;
     const c = P.clips[ci], s = c && SRC[c.s], v = s && s.kind === 'vid' ? s.el : null;
-    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v46${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
+    dbgF = Math.round(dbgFr * 1000 / (n - dbgF0 || 1)); dbgFr = 0; dbgF0 = n; el.hidden = false; el.textContent = `v47${IOS ? ' ios' : ''}${s && s.buf ? ' snd' : ' NOSND'}${va ? ' on' : ''} · ac ${actx ? actx.state : '-'} · ${dbgF}fps · t ${t.toFixed(2)} · clip ${ci + 1}/${P.clips.length} · ${playing ? 'PLAY' : 'pause'}` + (v ? ` · vt ${v.currentTime.toFixed(2)} · ${v.paused ? 'paused' : 'running'} · rs ${v.readyState} · seek ${v.seekable.length ? v.seekable.end(0).toFixed(1) : 0} · ${v.videoWidth}x${v.videoHeight} · ${shown === v ? 'native' : 'gl'}` : '') + (ERR.length ? ' · ERR ' + ERR.slice(-2).join(' | ') : ''); }
   let raf = 0; function loop(now){ raf = requestAnimationFrame(loop); dbgFr++; if(root.hidden && !exporting) return; try{ step(now); }catch(e){ lqErr('step', e); } try{ if(playing || dirtyF || anim()){ dirtyF = false; render(); } }catch(e){ lqErr('render', e); } try{ if(playing) syncUI(); }catch(e){ lqErr('ui', e); } dbg(); }
   raf = requestAnimationFrame(loop);
 
@@ -486,7 +486,10 @@ export function createEditor(root, opts){
     groups.forEach((s, i) => { const d = (to - from) * wt[i] / sum; P.items.push({id:uid(), kind:'cap', text:s, at:a, dur:d}); a += d; }); return groups.length; }
 
   // ---------- كابشن تلقائي من صوت الفيديو (Whisper على الجهاز) ----------
-  let asrW = null, asrBusy = false, asrLang = 'arabic', asrScope = 'all';
+  const ASR_M = IOS && !matchMedia('(min-width:700px)').matches ? 'base' : 'small'; // الآيفون: نموذج أخف (80 ميقا) عشان الذاكرة
+  let asrW = null, asrBusy = false, asrLang = 'arabic', asrScope = 'all', capMan = false, capPerV = 3;
+  // بعد ما يخلص (أو تلغيه) نسكر العامل عشان الذاكرة ترجع للمحرر وما يعلق الجوال
+  function asrEnd(){ asrBusy = false; if(asrW){ try{ asrW.terminate(); }catch(e){} asrW = null; } if(cur === 'caps') view('caps'); }
   function capAudio(only){ const R = 16000, T = total(), out = new Float32Array(Math.max(1, Math.ceil(T * R))), st = starts(); let any = false;
     P.clips.forEach((c, i) => { if(only != null && i !== only) return; const so = SRC[c.s], b = so && so.buf; if(!b) return; any = true; const sr = b.sampleRate, nc = b.numberOfChannels, ch = []; for(let k = 0; k < nc; k++) ch.push(b.getChannelData(k));
       const a = Math.floor(st[i] * R), e = Math.min(out.length, Math.floor((st[i] + dur(c)) * R));
@@ -510,18 +513,18 @@ export function createEditor(root, opts){
     return groups.length; }
   function capAuto(per){ if(asrBusy) return; if(!P.clips.length){ say('أضف فيديو أول'); return; } const only = asrScope === 'sel' && P.clips.length > 1 ? (sel && sel.k === 'clip' ? sel.i : ci) : null, st = starts(), A = only == null ? 0 : st[only], B = only == null ? total() : st[only] + dur(P.clips[only]);
     if(only != null){ const so = SRC[P.clips[only].s]; if(so && so.adec === 1){ say('لحظة، أجهز صوت الفيديو…'); return; } } const audio = capAudio(only); if(!audio){ say('الفيديو ما فيه صوت أقدر أسمعه'); return; }
-    asrBusy = true; asrSay('يجهز الذكاء الاصطناعي…'); if(!asrW) asrW = new Worker(new URL('./asr-worker.js?v=44b', import.meta.url), {type:'module'});
+    asrBusy = true; if(cur === 'caps') view('caps'); asrSay('يجهز الذكاء الاصطناعي…'); if(!asrW) asrW = new Worker(new URL('./asr-worker.js?v=47', import.meta.url), {type:'module'});
     const dl = {};
     asrW.onmessage = ({data:m}) => {
       if(m.t === 'dl'){ dl[m.file] = [m.loaded, m.total]; let a = 0, b = 0; for(const k in dl){ a += dl[k][0]; b += dl[k][1]; } asrSay(`يحمّل الذكاء الاصطناعي ${Math.round(a / Math.max(b, 1) * 100)}% (أول مرة بس)`); }
       else if(m.t === 'st' && m.s === 'run') asrSay('يسمع الفيديو ويكتب الكلام…');
       else if(m.t === 'seg' && m.n > 1) asrSay(`يسمع الفيديو ويكتب الكلام… ${m.i + 1}/${m.n}`);
-      else if(m.t === 'done'){ asrBusy = false; const words = m.words ? m.chunks : m.chunks.flatMap(c => { const ws = c.text.trim().split(/\s+/), [a, b] = c.timestamp, d = ((b ?? total()) - a) / ws.length; return ws.map((w, i) => ({text:w, timestamp:[a + i * d, a + (i + 1) * d]})); });
+      else if(m.t === 'done'){ asrEnd(); const words = m.words ? m.chunks : m.chunks.flatMap(c => { const ws = c.text.trim().split(/\s+/), [a, b] = c.timestamp, d = ((b ?? total()) - a) / ws.length; return ws.map((w, i) => ({text:w, timestamp:[a + i * d, a + (i + 1) * d]})); });
         const n = capsFromWords(words, per, A, B); if(!n){ asrSay('ما سمعت كلام واضح بالفيديو'); return; } loadFont(P.cap.font); commit(); renderTL(); asrSay(''); say(`سويت ${n} كابشن`); seek(A); view('capst'); }
-      else if(m.t === 'err'){ asrBusy = false; asrSay('ما قدرت أسمع الفيديو. تأكد من النت أول مرة وجرب مرة ثانية'); console.warn('asr', m.e); } };
-    asrW.onerror = e => { asrBusy = false; asrSay('ما قدرت أشغّل الذكاء الاصطناعي على هذا الجهاز'); console.warn('asr', e.message); };
-    const segs = speechSegs(audio); if(!segs.length){ asrBusy = false; asrSay('ما سمعت كلام واضح بالفيديو'); return; }
-    asrW.postMessage({t:'go', segs, lang:asrLang, words:true}, segs.map(g => g.audio.buffer)); }
+      else if(m.t === 'err'){ asrEnd(); asrSay('ما قدرت أسمع الفيديو. تأكد من النت أول مرة وجرب مرة ثانية'); console.warn('asr', m.e); } };
+    asrW.onerror = e => { asrEnd(); asrSay('ما قدرت أشغّل الذكاء الاصطناعي على هذا الجهاز'); console.warn('asr', e.message); };
+    const segs = speechSegs(audio); if(!segs.length){ asrEnd(); asrSay('ما سمعت كلام واضح بالفيديو'); return; }
+    asrW.postMessage({t:'go', segs, lang:asrLang, words:true, model:ASR_M}, segs.map(g => g.audio.buffer)); }
 
   // ---------- الشكل ----------
   const PADQ = matchMedia('(min-width:700px) and (min-height:600px)'), pad = () => PADQ.matches; // الآيباد: مقاطع ومسارات أكبر
@@ -761,13 +764,14 @@ export function createEditor(root, opts){
       // الخط الأبيض بمكان ما يبان فيه التصميم؟ نوديه لوقت يكون فيه واضح عشان تشوف تعديلك
       const v = g.at + Math.min(g.dur * .55, 1.5); if(!playing && P.mode !== 'photo' && (panel.dataset.v !== 'edit' || panel.hidden || t < g.at + .3) && (t < v || t > g.at + g.dur - .4)) seek(Math.min(v, total())); }
     else if(k === 'time'){ const g = selItem(); if(!g) return view(''); h = `<div class="ed-row"><label>يبدأ</label>${slider(Math.round(g.at * 10), 0, Math.round(total() * 10), fmt(g.at), 'at')}</div><div class="ed-row"><label>المدة</label>${slider(Math.round(g.dur * 10), 3, Math.max(30, Math.round(total() * 10)), g.dur.toFixed(1) + ' ث', 'dur')}</div><div class="ed-chips"><button data-here>يبدأ عند الخط الأبيض</button></div>`; }
-    else if(k === 'caps') h = `<div class="ed-sub">تلقائي من صوت الفيديو</div><div class="ed-scope">أسمع صوت الفيديو وأكتب الكابشن بوقته بالضبط. كل شي يصير على جهازك، وأول مرة بس يحمّل الذكاء الاصطناعي (حوالي 250 ميقا).</div>
+    else if(k === 'caps') h = `<button class="ed-bigai" data-capai ${asrBusy ? 'disabled' : ''}>${ic('cc')}<span><b>اسمع الفيديو واكتب الكابشن</b><small>يسمع الكلام ويكتبه بوقته، بدون ما تكتب شي</small></span></button>
+        <div class="ed-scope" id="asrSt" ${asrBusy ? '' : 'hidden'}></div>${asrBusy ? '<div class="ed-chips"><button data-capstop>إلغاء</button></div>' : ''}
         ${P.clips.length > 1 ? `<div class="ed-row"><label>على</label><select id="asrScope">${[['all', 'كل الفيديوات'], ['sel', 'الفيديو المحدد']].map(([v, l]) => `<option value="${v}" ${v === asrScope ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
         <div class="ed-row"><label>لغة الكلام</label><select id="asrLang">${[['arabic', 'العربية'], ['english', 'English'], ['auto', 'تلقائي']].map(([v, l]) => `<option value="${v}" ${v === asrLang ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-        <div class="ed-chips"><button data-capai class="pri">${ic('cc')}<span>اكتب الكابشن من الصوت</span></button></div><div class="ed-scope" id="asrSt" ${asrBusy ? '' : 'hidden'}></div>
-        <div class="ed-sub">أو اكتبه بنفسك</div><div class="ed-scope">اكتب الكلام اللي ينقال بالفيديو، وأنا أقسمه وأوزعه على الوقت. بعدها تقدر تعدل كل جملة ووقتها من الشريط.</div><textarea class="ed-ta" id="capTxt" rows="4" placeholder="مثال: هلا والله، اليوم بوريكم أحلى مكان كشتة…">${esc(capDraft)}</textarea>
-        <div class="ed-row"><label>كلمات بكل جملة</label><select id="capPer">${[1, 2, 3, 4, 5, 6].map(n => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-        <div class="ed-chips"><button data-capgo="all" class="pri">وزّع على الفيديو كامل</button><button data-capgo="here">من الخط الأبيض لين النهاية</button></div>` + capStyleForm();
+        <div class="ed-row"><label>كلمات بكل جملة</label><select id="capPer">${[1, 2, 3, 4, 5, 6].map(n => `<option ${n === capPerV ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+        <p class="ed-note">كل شي يصير على جهازك. أول مرة بس يحمّل الذكاء الاصطناعي (حوالي ${ASR_M === 'base' ? 80 : 250} ميقا)، خل الجوال على واي فاي.</p>
+        ${capMan ? `<div class="ed-sub">اكتبه بنفسك</div><textarea class="ed-ta" id="capTxt" rows="4" placeholder="مثال: هلا والله، اليوم بوريكم أحلى مكان كشتة…">${esc(capDraft)}</textarea>
+        <div class="ed-chips"><button data-capgo="all">وزّع على الفيديو كامل</button><button data-capgo="here">من الخط الأبيض لين النهاية</button></div>` : '<div class="ed-chips"><button data-capman>أبي أكتب الكلام بنفسي</button></div>'}` + capStyleForm();
     else if(k === 'capst') h = capStyleForm();
     else if(k === 'capedit'){ const g = selItem(); h = `<textarea class="ed-ta" data-capt rows="2">${esc(g.text)}</textarea>`; }
     else if((k === 'sfx' || k === 'sfxpick') && !SLIB.items.length) h = `<div class="ed-scope">مكتبة SFX فاضية الحين. بتنضاف فيها أصوات حقيقية مسجلة.</div>`;
@@ -976,7 +980,9 @@ export function createEditor(root, opts){
       { const q = G.TYPES[d.gt].px; if(q && P.mode !== 'photo'){ g.pi = pxNew(q); g.po = pxNew(q); } } P.items.push(g); sel = {k:'item', id:g.id}; const pf = (G.TYPES[d.gt].fields || []).find(f => f[2] === 'FONT'); loadFont(g.p.font || (pf && g.p[pf[0]]) || 'Tajawal'); ['Tajawal', 'Rubik', 'Changa', 'Handjet'].forEach(loadFont);
       commit(); renderTL(); tool(); if(P.mode === 'video'){ seek(g.at); play(); setTimeout(() => playing && t > g.at + Math.min(g.dur, 2.2) && pause(), 2300); } lastGt = d.gt; lastGid = g.id; return view(cur); }
     if('here' in d){ const g = selItem(); g.at = Math.min(t, Math.max(0, total() - .1)); commit(); renderTL(); return view('time'); }
-    if(d.capai !== undefined){ asrLang = ($('#asrLang') || {}).value || asrLang; asrScope = ($('#asrScope') || {}).value || asrScope; capAuto(+(($('#capPer') || {}).value || 3)); return; }
+    if(d.capai !== undefined){ asrLang = ($('#asrLang') || {}).value || asrLang; asrScope = ($('#asrScope') || {}).value || asrScope; capPerV = +(($('#capPer') || {}).value || 3); pause(); capAuto(capPerV); return; }
+    if(d.capstop !== undefined){ asrEnd(); asrSay('انلغى'); return; }
+    if(d.capman !== undefined){ capMan = true; return view('caps'); }
     if(d.capgo){ const txt = $('#capTxt').value.trim(); if(!txt){ say('اكتب الكلام أول'); return; } const n = makeCaps(txt, +$('#capPer').value, d.capgo === 'here' ? t : 0, total()); loadFont(P.cap.font); commit(); renderTL(); say(`سويت ${n} كابشن`); seek(d.capgo === 'here' ? t : 0); dirtyF = true; return; }
     if(d.cs){ P.cap.style = P.cap.style === d.cs ? 'bold' : d.cs; commit(); dirtyF = true; return view(cur); }
     if(d.sfc){ stopPrev(); sfxCat = d.sfc; return view(cur); }

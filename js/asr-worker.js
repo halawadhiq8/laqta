@@ -3,10 +3,11 @@ import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transfo
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
-const MODEL = 'onnx-community/whisper-small_timestamped';
+// الآيفون ذاكرته أقل: ياخذ النموذج الأخف عشان ما يعلق
+const MODELS = {small:'onnx-community/whisper-small_timestamped', base:'onnx-community/whisper-base_timestamped'};
 let asr = null, dev = '';
 
-async function load(prefer){
+async function load(prefer, which){
   if(asr) return;
   const prog = p => { if(p.status === 'progress' && p.total) postMessage({t:'dl', file:p.file, loaded:p.loaded, total:p.total}); };
   const tries = [];
@@ -15,7 +16,7 @@ async function load(prefer){
   for(const [device, dtype] of tries){
     try{
       if(device === 'webgpu'){ const a = await navigator.gpu.requestAdapter(); if(!a) throw new Error('no adapter'); }
-      asr = await pipeline('automatic-speech-recognition', MODEL, {device, dtype, progress_callback:prog});
+      asr = await pipeline('automatic-speech-recognition', MODELS[which] || MODELS.small, {device, dtype, progress_callback:prog});
       dev = device; return;
     }catch(e){ err = e; asr = null; }
   }
@@ -26,7 +27,7 @@ onmessage = async ({data:m}) => {
   try{
     if(m.t === 'go'){
       postMessage({t:'st', s:'load'});
-      await load(m.prefer);
+      await load(m.prefer, m.model);
       postMessage({t:'st', s:'run', dev});
       const o = {chunk_length_s:30, stride_length_s:5, return_timestamps:m.words ? 'word' : true, task:'transcribe'};
       if(m.lang && m.lang !== 'auto') o.language = m.lang;

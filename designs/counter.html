@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Laqta · Caption progress · 20 designs</title>
+<title>Laqta · Caption progress · 40 designs</title>
 <link rel="stylesheet" href="../css/fonts.css">
 <style>
 :root{--bg:#081114;--card:#0f1d22;--line:rgba(255,255,255,.08);--ink:#EEF3F2;--mut:rgba(238,243,242,.55);--o:#E99320;--o2:#BD3F16;--t:#7DA7A6;--t2:#2E6B6C;--f:'Rubik',system-ui,sans-serif}
@@ -149,13 +149,18 @@ h1{font-size:22px;font-weight:700;letter-spacing:-.01em}
 @keyframes up{from{transform:translateY(14px);opacity:0}}
 .d20 .row{position:absolute;bottom:2px;left:0;right:0;display:flex;justify-content:space-between}
 .pick{margin:22px 0 0;color:var(--mut);font-size:13px}
+.ft{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between}
+.card .stage{height:170px}
 </style>
 </head>
 <body>
 <h1>Caption progress · 20 designs</h1>
 <p class="sub">Each one runs the same fake progress (0 to 100% over 9 seconds) so you can compare. Tell me the number you like.</p>
 <div class="grid" id="g"></div>
-<p class="pick">All 20 use the app's orange and teal. Icons are from Tabler.</p>
+<h1 style="margin-top:34px">Audio designs · 21 to 40</h1>
+<p class="sub">Studio and sound gear: vinyl, cassette, VU meters, faders, mics, speakers and more.</p>
+<div class="grid" id="g2"></div>
+<p class="pick">All 40 use the app's orange and teal. Icons are from Tabler.</p>
 <script>
 const MIC = '<svg viewBox="0 0 24 24"><path d="M9 2m0 3a3 3 0 0 1 3 -3h0a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3h0a3 3 0 0 1 -3 -3z"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M8 21l8 0"/><path d="M12 17l0 4"/></svg>';
 const WORDS = 'هلا والله يا جماعة اليوم بوريكم أحلى مكان كشتة في البر قريب من الخيران'.split(' ');
@@ -226,8 +231,89 @@ add('Film strip', `<div class="film"><div class="strip">${'<i></i>'.repeat(12)}<
 add('Live transcript', `<div class="wrap"><div class="mic">${MIC}</div><div class="lines"></div></div><div class="row"><span class="lbl"></span><span class="tm"></span></div>`,
   (el, p, s) => { const n = Math.floor(Math.max(0, p - .12) / .85 * 5), b = $(el, '.lines'); if(n < b.children.length) b.innerHTML = ''; while(b.children.length < n){ const i = b.children.length, d = document.createElement('div'); d.textContent = WORDS.slice(i * 3, i * 3 + 3).join(' '); b.append(d); } $(el, '.lbl').textContent = stage(p); $(el, '.tm').textContent = Math.round(p * 100) + '% · ' + fmt(s); });
 
-const g = document.getElementById('g');
-const cards = D.map((d, i) => { const c = document.createElement('div'); c.className = 'card d' + (i + 1); c.innerHTML = `<span class="no">${i + 1}</span><span class="nm">${d.name}</span><div class="stage">${d.html}</div>`; g.append(c); return {el:c, d, st:{}}; });
+// ===== 21–40: تصاميم صوتية =====
+const CV = (w, h) => `<canvas width="${w}" height="${h}" style="width:${w / 2}px;height:${h / 2}px;max-width:100%"></canvas>`;
+const X = el => { const c = $(el, 'canvas'); return [c.getContext('2d'), c.width, c.height]; };
+const FOOT = `<div class="row ft"><span class="lbl"></span><span class="tm"></span></div>`;
+const foot = (el, p, s) => { $(el, '.lbl').textContent = stage(p); $(el, '.tm').textContent = Math.round(p * 100) + '% · ' + fmt(s); };
+const OR = '#E99320', OR2 = '#BD3F16', TE = '#7DA7A6', TE2 = '#2E6B6C';
+const lvl = (t, i) => Math.abs(Math.sin(t * 7 + i * 1.3) * Math.sin(t * 3.1 + i * .7));
+
+add('Vinyl', CV(560, 280) + FOOT, (el, p, s, t) => { const [x, W, H] = X(el); x.clearRect(0, 0, W, H); const cx = 200, cy = 140, R = 120;
+  x.save(); x.translate(cx, cy); x.rotate(t * 3.5); x.fillStyle = '#0a0a0a'; x.beginPath(); x.arc(0, 0, R, 0, 7); x.fill(); x.strokeStyle = 'rgba(255,255,255,.07)'; for(let r = 40; r < R; r += 7){ x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); }
+  x.fillStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, R, -.3, .1); x.fill(); const g = x.createLinearGradient(-38, 0, 38, 0); g.addColorStop(0, OR2); g.addColorStop(1, OR); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 38, 0, 7); x.fill(); x.fillStyle = '#081114'; x.beginPath(); x.arc(0, 0, 5, 0, 7); x.fill(); x.restore();
+  x.fillStyle = '#fff'; x.font = '700 22px Rubik'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(Math.round(p * 100) + '%', cx, cy - 58 + 58);
+  const ang = -.9 + p * .75; x.save(); x.translate(430, 40); x.rotate(ang); x.strokeStyle = '#cfd8d8'; x.lineWidth = 6; x.lineCap = 'round'; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, 170); x.lineTo(-30, 200); x.stroke(); x.fillStyle = OR; x.fillRect(-42, 195, 22, 14); x.restore(); x.fillStyle = '#2b3a3e'; x.beginPath(); x.arc(430, 40, 18, 0, 7); x.fill(); foot(el, p, s); });
+
+add('Cassette', CV(560, 260) + FOOT, (el, p, s, t) => { const [x, W, H] = X(el); x.clearRect(0, 0, W, H); x.fillStyle = '#16262b'; x.strokeStyle = 'rgba(255,255,255,.15)'; x.lineWidth = 2; x.beginPath(); x.roundRect(40, 20, 480, 220, 18); x.fill(); x.stroke();
+  x.fillStyle = OR; x.beginPath(); x.roundRect(70, 40, 420, 46, 8); x.fill(); x.fillStyle = '#1a0e02'; x.font = '700 22px Rubik'; x.textBaseline = 'middle'; x.fillText('CAPTIONS · SIDE A', 88, 63); x.textAlign = 'right'; x.fillText(Math.round(p * 100) + '%', 474, 63); x.textAlign = 'left';
+  x.fillStyle = '#081114'; x.beginPath(); x.roundRect(130, 104, 300, 96, 48); x.fill();
+  [[190, 1 - p], [370, p]].forEach(([cx, k]) => { const r = 22 + k * 24; x.fillStyle = '#3b2a1a'; x.beginPath(); x.arc(cx, 152, r, 0, 7); x.fill(); x.save(); x.translate(cx, 152); x.rotate(t * 5); x.fillStyle = '#e8e8e8'; x.beginPath(); x.arc(0, 0, 18, 0, 7); x.fill(); x.fillStyle = '#16262b'; for(let i = 0; i < 6; i++){ x.rotate(Math.PI / 3); x.fillRect(-3, 8, 6, 9); } x.restore(); }); foot(el, p, s); });
+
+add('VU meters', CV(560, 240) + FOOT, (el, p, s, t) => { const [x, W, H] = X(el); x.clearRect(0, 0, W, H);
+  [[140, 0], [420, 1]].forEach(([cx, ch]) => { x.fillStyle = '#efe6d2'; x.beginPath(); x.roundRect(cx - 120, 20, 240, 180, 14); x.fill(); x.strokeStyle = '#3a3a3a'; x.lineWidth = 2; x.beginPath(); x.arc(cx, 190, 130, -2.4, -.74); x.stroke(); x.strokeStyle = OR2; x.lineWidth = 6; x.beginPath(); x.arc(cx, 190, 130, -1.05, -.74); x.stroke();
+    for(let i = 0; i <= 10; i++){ const a = -2.4 + i * .166; x.strokeStyle = '#333'; x.lineWidth = 2; x.beginPath(); x.moveTo(cx + Math.cos(a) * 120, 190 + Math.sin(a) * 120); x.lineTo(cx + Math.cos(a) * 132, 190 + Math.sin(a) * 132); x.stroke(); }
+    const v = p < .97 ? .25 + lvl(t, ch) * .7 : .05, a = -2.4 + v * 1.66; x.strokeStyle = '#111'; x.lineWidth = 3; x.beginPath(); x.moveTo(cx, 190); x.lineTo(cx + Math.cos(a) * 140, 190 + Math.sin(a) * 140); x.stroke(); x.fillStyle = '#222'; x.font = '700 18px Rubik'; x.textAlign = 'center'; x.fillText(ch ? 'R' : 'L', cx, 170); });
+  foot(el, p, s); });
+
+add('Faders', CV(560, 260) + FOOT, (el, p, s, t) => { const [x, W, H] = X(el); x.clearRect(0, 0, W, H); for(let i = 0; i < 9; i++){ const cx = 40 + i * 60, m = i === 8, v = m ? p : .3 + lvl(t * .4, i) * .6; x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(cx - 3, 20, 6, 200); x.fillStyle = m ? OR : TE2; x.fillRect(cx - 3, 220 - v * 200, 6, v * 200); const y = 220 - v * 200; x.fillStyle = m ? OR : '#cfd8d8'; x.beginPath(); x.roundRect(cx - 18, y - 10, 36, 20, 4); x.fill(); x.fillStyle = '#081114'; x.fillRect(cx - 14, y - 1, 28, 2); }
+  x.fillStyle = OR; x.font = '700 16px Rubik'; x.textAlign = 'center'; x.fillText('MASTER', 520, 246); foot(el, p, s); });
+
+add('Oscilloscope', CV(560, 240) + FOOT, (el, p, s, t) => { const [x, W, H] = X(el); x.fillStyle = '#06100f'; x.fillRect(0, 0, W, H); x.strokeStyle = 'rgba(125,167,166,.15)'; x.lineWidth = 1; for(let i = 0; i <= W; i += 40){ x.beginPath(); x.moveTo(i, 0); x.lineTo(i, H); x.stroke(); } for(let j = 0; j <= H; j += 40){ x.beginPath(); x.moveTo(0, j); x.lineTo(W, j); x.stroke(); }
+  x.shadowColor = OR; x.shadowBlur = 12; x.strokeStyle = OR; x.lineWidth = 3; x.beginPath(); for(let i = 0; i <= W; i += 3){ const a = p < .97 ? 70 * lvl(t * .3, 0) + 10 : 4, y = H / 2 + Math.sin(i * .045 + t * 9) * a * Math.sin(i * .011 + t * 2); i ? x.lineTo(i, y) : x.moveTo(i, y); } x.stroke(); x.shadowBlur = 0;
+  x.fillStyle = TE; x.font = '600 16px Rubik'; x.fillText(Math.round(p * 100) + '%', 14, 24); foot(el, p, s); });
+
+add('Waveform + words', CV(580, 260) + FOOT, (el, p, s, t) => { const [x, W, H] = X(el); x.clearRect(0, 0, W, H); const n = 96; for(let i = 0; i < n; i++){ const X0 = 10 + i * 6, h = 14 + (Math.sin(i * .5) * .5 + .5) * (Math.sin(i * .13 + 2) * .5 + .5) * 110, on = i / n < p; x.fillStyle = on ? OR : 'rgba(125,167,166,.3)'; x.beginPath(); x.roundRect(X0, 90 - h / 2, 4, h, 2); x.fill(); }
+  x.font = '700 22px Tajawal'; x.textAlign = 'center'; x.direction = 'rtl'; const k = Math.floor(Math.max(0, p - .12) / .85 * 6); for(let i = 0; i < k; i++){ const cx = 570 - (i * 95 + 48); x.fillStyle = 'rgba(46,107,108,.5)'; x.beginPath(); x.roundRect(cx - 44, 172, 88, 34, 8); x.fill(); x.fillStyle = '#e6f1f0'; x.fillText(WORDS.slice(i * 2, i * 2 + 2).join(' '), cx, 196); } foot(el, p, s); });
+
+add('Speaker', CV(400, 280) + FOOT, (el, p, s, t) => { const [x, W, H] = X(el); x.clearRect(0, 0, W, H); const cx = 200, cy = 130, b = p < .97 ? lvl(t, 0) : 0; for(let k = 0; k < 3; k++){ const r = 110 + ((t * 60 + k * 30) % 90); x.strokeStyle = `rgba(233,147,32,${(1 - (r - 110) / 90) * .5})`; x.lineWidth = 3; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke(); }
+  x.fillStyle = '#1b2a2f'; x.beginPath(); x.arc(cx, cy, 104, 0, 7); x.fill(); const g = x.createRadialGradient(cx, cy, 10, cx, cy, 90); g.addColorStop(0, '#3a4a4f'); g.addColorStop(1, '#0d1719'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, 86 + b * 6, 0, 7); x.fill(); x.fillStyle = OR; x.beginPath(); x.arc(cx, cy, 34 + b * 8, 0, 7); x.fill(); x.fillStyle = '#1a0e02'; x.font = '700 20px Rubik'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(Math.round(p * 100) + '%', cx, cy); foot(el, p, s); });
+
+add('Spectrum + peaks', CV(560, 240) + FOOT, (el, p, s, t, st) => { const [x, W, H] = X(el); x.clearRect(0, 0, W, H); st.pk = st.pk || []; for(let i = 0; i < 32; i++){ const v = p < .97 ? Math.max(.05, lvl(t * .8, i) * (1 - i / 50)) : .03, h = v * 200, X0 = 8 + i * 17; st.pk[i] = Math.max((st.pk[i] || 0) - 1.6, h);
+    for(let y = 0; y < h; y += 9){ x.fillStyle = y > 150 ? OR2 : y > 100 ? OR : TE; x.fillRect(X0, 220 - y - 7, 13, 7); } x.fillStyle = '#fff'; x.fillRect(X0, 220 - st.pk[i] - 10, 13, 3); } foot(el, p, s); });
+
+add('LED ladder + mic', `<div style="display:flex;gap:26px;align-items:center">${CV(120, 260)}<div class="mic" style="width:70px;height:70px;border-radius:50%;background:#E99320;display:flex;align-items:center;justify-content:center">${MIC.replace('<svg', '<svg style="width:32px;height:32px;stroke:#1a0e02;fill:none;stroke-width:2;stroke-linecap:round"')}</div><b class="pc" style="font-size:34px"></b></div>` + FOOT,
+  (el, p, s, t) => { const [x, W, H] = X(el); x.clearRect(0, 0, W, H); const v = p < .97 ? lvl(t, 2) : 0; for(let i = 0; i < 16; i++){ const on = i / 16 < v, c = i > 12 ? '#e5484d' : i > 9 ? OR : TE; x.fillStyle = on ? c : 'rgba(255,255,255,.07)'; x.beginPath(); x.roundRect(20, 240 - i * 15, 80, 11, 3); x.fill(); } $(el, 'b').textContent = Math.round(p * 100) + '%'; foot(el, p, s); });
+
+add('On air', `<div class="onair" style="padding:16px 26px;border-radius:14px;border:2px solid;font:800 34px Rubik;letter-spacing:.12em"></div><span class="big2 tm" style="position:absolute;bottom:34px;font-size:15px"></span>` + FOOT,
+  (el, p, s, t) => { const o = $(el, '.onair'), on = p < .97 && Math.sin(t * 4) > -.6; o.textContent = p < .97 ? 'ON AIR' : 'DONE'; o.style.color = on ? '#ff5a3c' : 'rgba(255,90,60,.35)'; o.style.borderColor = o.style.color; o.style.textShadow = on ? '0 0 18px #ff5a3c' : 'none'; o.style.boxShadow = on ? '0 0 26px rgba(255,90,60,.45), inset 0 0 18px rgba(255,90,60,.25)' : 'none'; $(el, '.big2').textContent = 'REC ' + fmt(s); foot(el, p, s); });
+
+add('Piano roll', CV(560, 240) + FOOT, (el, p, s, t) => { const [x, W, H] = X(el); x.fillStyle = '#0b1619'; x.fillRect(0, 0, W, H); for(let j = 0; j < 12; j++){ x.fillStyle = [1, 3, 6, 8, 10].includes(j) ? '#0e1c20' : '#122328'; x.fillRect(0, j * 20, W, 19); }
+  const off = t * 90; for(let i = 0; i < 40; i++){ const X0 = i * 52 - off % 52 - (Math.floor(off / 52) % 40 === i ? 0 : 0), seed = (i + Math.floor(off / 52)) % 40, y = ((seed * 7) % 12) * 20, w = 30 + (seed * 13) % 40; const xx = i * 52 - (off % 52); x.fillStyle = xx < W * .5 ? OR : TE2; x.beginPath(); x.roundRect(xx, y + 3, w, 14, 3); x.fill(); }
+  x.fillStyle = '#fff'; x.fillRect(W * .5, 0, 2, H); x.fillStyle = OR; x.font = '700 16px Rubik'; x.fillText(Math.round(p * 100) + '%', 10, 20); foot(el, p, s); });
+
+add('Rotary knob', CV(320, 280) + FOOT, (el, p, s) => { const [x, W, H] = X(el); x.clearRect(0, 0, W, H); const cx = 160, cy = 130; for(let i = 0; i <= 30; i++){ const a = Math.PI * .75 + i / 30 * Math.PI * 1.5, on = i / 30 <= p; x.strokeStyle = on ? OR : 'rgba(255,255,255,.15)'; x.lineWidth = on ? 5 : 3; x.lineCap = 'round'; x.beginPath(); x.moveTo(cx + Math.cos(a) * 104, cy + Math.sin(a) * 104); x.lineTo(cx + Math.cos(a) * 122, cy + Math.sin(a) * 122); x.stroke(); }
+  const g = x.createLinearGradient(0, cy - 80, 0, cy + 80); g.addColorStop(0, '#3a4d52'); g.addColorStop(1, '#101c20'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, 82, 0, 7); x.fill(); const a = Math.PI * .75 + p * Math.PI * 1.5; x.strokeStyle = OR; x.lineWidth = 6; x.beginPath(); x.moveTo(cx + Math.cos(a) * 40, cy + Math.sin(a) * 40); x.lineTo(cx + Math.cos(a) * 72, cy + Math.sin(a) * 72); x.stroke(); x.fillStyle = '#fff'; x.font = '700 26px Rubik'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(Math.round(p * 100), cx, cy); foot(el, p, s); });
+
+add('Radio tuner', CV(560, 220) + FOOT, (el, p, s) => { const [x, W, H] = X(el); x.clearRect(0, 0, W, H); x.fillStyle = '#e9dcc0'; x.beginPath(); x.roundRect(20, 30, 520, 150, 12); x.fill(); x.fillStyle = '#3b2f1e'; x.font = '600 15px Rubik'; x.textAlign = 'center';
+  for(let f = 88; f <= 108; f++){ const X0 = 50 + (f - 88) * 23; x.fillRect(X0, 120, 2, f % 2 ? 10 : 22); if(f % 4 === 0) x.fillText(f, X0, 160); } x.fillText('FM · CAPTIONS', 280, 62); const nx = 50 + p * 460; x.fillStyle = '#d0352b'; x.fillRect(nx - 2, 40, 4, 134); x.fillStyle = '#3b2f1e'; x.font = '700 18px Rubik'; x.fillText((88 + p * 20).toFixed(1) + ' MHz', 280, 92); foot(el, p, s); });
+
+add('Voice memo', `<div style="width:100%"><div style="display:flex;align-items:center;gap:10px;justify-content:center"><i class="rec" style="width:14px;height:14px;border-radius:50%;background:#e5484d"></i><b class="vm" style="font:300 44px Rubik;font-variant-numeric:tabular-nums"></b></div>${CV(580, 140)}</div>` + FOOT,
+  (el, p, s, t, st) => { const [x, W, H] = X(el); st.w = st.w || []; if(p < .97) st.w.push(.1 + lvl(t, 1) * .9); if(st.w.length > 96) st.w.shift(); if(p < .02) st.w = []; x.clearRect(0, 0, W, H); st.w.forEach((v, i) => { const X0 = W - (st.w.length - i) * 6; x.fillStyle = i === st.w.length - 1 ? '#e5484d' : '#cfd8d8'; x.fillRect(X0, H / 2 - v * 60, 3, v * 120); }); x.fillStyle = '#e5484d'; x.fillRect(W - 3, 0, 2, H);
+    $(el, '.vm').textContent = fmt(s) + '.' + String(Math.floor(s * 10) % 10); $(el, '.rec').style.opacity = p < .97 && Math.sin(t * 5) > 0 ? 1 : .3; foot(el, p, s); });
+
+add('Voice blob', CV(320, 300) + FOOT, (el, p, s, t) => { const [x, W, H] = X(el); x.clearRect(0, 0, W, H); const cx = 160, cy = 140; [[OR2, 1.1, .5], [TE2, .9, .6], [OR, .8, .9]].forEach(([c, sp, al], k) => { x.globalAlpha = al; x.fillStyle = c; x.beginPath(); for(let a = 0; a <= 6.3; a += .1){ const r = 70 + (p < .97 ? lvl(t * sp, k) * 18 : 2) * Math.sin(a * 3 + t * 2 * sp + k) + Math.sin(a * 5 - t * 3) * 6; const X0 = cx + Math.cos(a) * r, Y0 = cy + Math.sin(a) * r; a ? x.lineTo(X0, Y0) : x.moveTo(X0, Y0); } x.closePath(); x.fill(); }); x.globalAlpha = 1;
+  x.fillStyle = '#fff'; x.font = '700 26px Rubik'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(Math.round(p * 100) + '%', cx, cy); foot(el, p, s); });
+
+add('Stereo L/R', CV(560, 200) + FOOT, (el, p, s, t) => { const [x, W, H] = X(el); x.clearRect(0, 0, W, H); ['L', 'R'].forEach((c, k) => { const y = 40 + k * 60, v = p < .97 ? .3 + lvl(t, k + 4) * .7 : .02; x.fillStyle = '#cfd8d8'; x.font = '700 18px Rubik'; x.fillText(c, 10, y + 18); for(let i = 0; i < 30; i++){ const on = i / 30 < v; x.fillStyle = on ? (i > 25 ? '#e5484d' : i > 19 ? OR : TE) : 'rgba(255,255,255,.07)'; x.fillRect(40 + i * 17, y, 13, 26); } });
+  x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(40, 168, 507, 6); x.fillStyle = OR; x.fillRect(40, 168, 507 * p, 6); foot(el, p, s); });
+
+add('Speech bubble', `<div class="bub" style="position:relative;max-width:280px;min-height:60px;padding:14px 18px;border-radius:22px 22px 6px 22px;background:#1d3a40;border:1px solid rgba(125,167,166,.35);display:flex;align-items:center;gap:5px;direction:rtl;font:600 17px Tajawal"></div>` + FOOT,
+  (el, p, s, t) => { const b = $(el, '.bub'), k = Math.floor(Math.max(0, p - .12) / .85 * 8); if(p < .12){ b.innerHTML = [0, 1, 2].map(i => `<i style="width:9px;height:9px;border-radius:50%;background:${TE};opacity:${.3 + .7 * (Math.sin(t * 6 - i) > 0)}"></i>`).join(''); } else { const txt = WORDS.slice(0, k).join(' '); if(b.dataset.k != k){ b.dataset.k = k; b.innerHTML = txt + `<span style="display:inline-flex;gap:3px;margin-inline-start:6px">${[0, 1, 2, 3].map(() => '<em style="width:3px;border-radius:2px;background:#E99320;display:inline-block"></em>').join('')}</span>`; } b.querySelectorAll('em').forEach((e, i) => e.style.height = (6 + lvl(t, i) * 14) + 'px'); } foot(el, p, s); });
+
+add('Spectrum hills', CV(580, 240) + FOOT, (el, p, s, t) => { const [x, W, H] = X(el); x.clearRect(0, 0, W, H); [[TE2, .6, 0], [OR2, .8, 1.5], [OR, 1, 3]].forEach(([c, k, ph]) => { x.beginPath(); x.moveTo(0, H); for(let i = 0; i <= W; i += 6){ const v = p < .97 ? lvl(t * .5, i * .02 + ph) : .02; x.lineTo(i, H - 20 - v * 160 * k * (1 - Math.abs(i / W - .45))); } x.lineTo(W, H); x.closePath(); const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, c); g.addColorStop(1, 'rgba(8,17,20,0)'); x.fillStyle = g; x.globalAlpha = 1; x.fill(); x.strokeStyle = c; x.lineWidth = 3; x.stroke(); });
+  x.fillStyle = '#fff'; x.font = '700 30px Rubik'; x.fillText(Math.round(p * 100) + '%', 16, 40); foot(el, p, s); });
+
+add('Island pill', `<div class="isl" style="display:flex;align-items:center;gap:12px;padding:10px 16px 10px 10px;border-radius:99px;background:#000;box-shadow:0 8px 30px rgba(0,0,0,.5)"><i style="width:34px;height:34px;border-radius:50%;background:#E99320;display:flex;align-items:center;justify-content:center">${MIC.replace('<svg', '<svg style="width:18px;height:18px;stroke:#1a0e02;fill:none;stroke-width:2.2;stroke-linecap:round"')}</i><span style="display:flex;gap:3px;align-items:center;height:28px" class="eqs">${'<em style="width:4px;border-radius:2px;background:#E99320"></em>'.repeat(9)}</span><b class="pc" style="font-size:17px;min-width:48px"></b><span class="tm" style="color:#fff"></span></div>` + `<div class="row ft"><span class="lbl"></span><span></span></div>`,
+  (el, p, s, t) => { el.querySelectorAll('.eqs em').forEach((e, i) => e.style.height = (5 + (p < .97 ? lvl(t, i) * 22 : 0)) + 'px'); $(el, '.pc').textContent = Math.round(p * 100) + '%'; $(el, '.isl .tm').textContent = fmt(s); $(el, '.lbl').textContent = stage(p); });
+
+add('Beat pulse', CV(320, 280) + FOOT, (el, p, s, t) => { const [x, W, H] = X(el); x.clearRect(0, 0, W, H); const cx = 160, cy = 130, beat = (t * 2) % 1, k = Math.floor(t * 2) % 4;
+  for(let r = 0; r < 3; r++){ const rr = 50 + ((beat + r / 3) % 1) * 80; x.strokeStyle = `rgba(233,147,32,${1 - ((beat + r / 3) % 1)})`; x.lineWidth = 3; x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.stroke(); }
+  x.fillStyle = OR; x.beginPath(); x.arc(cx, cy, 46 + (1 - beat) * 8 * (p < .97), 0, 7); x.fill(); x.fillStyle = '#1a0e02'; x.font = '800 24px Rubik'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(Math.round(p * 100), cx, cy);
+  for(let i = 0; i < 4; i++){ x.fillStyle = i === k && p < .97 ? '#fff' : 'rgba(255,255,255,.2)'; x.beginPath(); x.arc(cx - 45 + i * 30, 262, 6, 0, 7); x.fill(); } foot(el, p, s); });
+
+const g = document.getElementById('g'); const g2 = document.getElementById('g2');
+const cards = D.map((d, i) => { const c = document.createElement('div'); c.className = 'card d' + (i + 1); c.innerHTML = `<span class="no">${i + 1}</span><span class="nm">${d.name}</span><div class="stage">${d.html}</div>`; (i < 20 ? g : g2).append(c); return {el:c, d, st:{}}; });
 const T = 9, t0 = performance.now();
 (function loop(now){ const t = Math.max(0, (now - t0) / 1000), k = (t % (T + 1.5)), p = Math.min(1, Math.pow(Math.min(k, T) / T, .9)), s = Math.min(k, T) * 2.3; cards.forEach(c => c.d.upd(c.el, p, s, t, c.st)); requestAnimationFrame(loop); })(t0);
 </script>

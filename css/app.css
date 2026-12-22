@@ -681,7 +681,7 @@ input[type=range]::-moz-range-track{height:4px;background:var(--c3)}
 .asr-bar i::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);animation:asrSh 1.2s linear infinite}
 @keyframes asrSh{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 .asr-bot{display:flex;justify-content:space-between;font:500 12px Rubik,system-ui,sans-serif;color:rgba(238,243,242,.65);direction:ltr}
-.sp{flex:none;width:16px;height:16px;border-radius:50%;border:2.5px solid rgba(233,147,32,.25);border-top-color:#E99320;animation:asrSp .8s linear infinite}
+.asr-sp{flex:none;width:16px;height:16px;border-radius:50%;border:2.5px solid rgba(233,147,32,.25);border-top-color:#E99320;animation:asrSp .8s linear infinite}
 @keyframes asrSp{to{transform:rotate(360deg)}}
 .asr-pill{position:absolute;top:calc(58px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:8px;padding:7px 13px;border-radius:99px;background:rgba(0,0,0,.78);border:1px solid rgba(233,147,32,.5);font:600 12.5px Rubik,system-ui,sans-serif;color:#fff;pointer-events:none;white-space:nowrap;
   background-image:linear-gradient(90deg,rgba(233,147,32,.35) var(--p,0%),transparent var(--p,0%))}
